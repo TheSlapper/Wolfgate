@@ -68,6 +68,34 @@ public static class BlockBuilder
     }
 
     /// <summary>
+    /// A block joined by corner pieces: its own sprite on top, and on every side the same band, the south half of its
+    /// straight east-west run, drawn in the tile below the centre. The outer edge is the top of each side.
+    /// </summary>
+    public static FoldMesh BuildRun(Vector2 origin, float height)
+    {
+        var quads = new List<FoldQuad>();
+        var l = origin.X - 16f;
+        var r = origin.X + 16f;
+        var t = origin.Y - 16f;
+        var b = origin.Y + 16f;
+        Add(quads, new(-Half, -Half, height), new(Half, -Half, height), new(Half, Half, height), new(-Half, Half, height),
+            new(l, b), new(r, b), new(r, t), new(l, t), new(0, 0, 1), 1f, Direction.Invalid);
+
+        var foot = b + 16f;
+        var edge = b + 32f;
+        Add(quads, new(-Half, -Half, 0), new(Half, -Half, 0), new(Half, -Half, height), new(-Half, -Half, height),
+            new(l, foot), new(r, foot), new(r, edge), new(l, edge), new(0, -1, 0), SideShade, Direction.South);
+        Add(quads, new(Half, Half, 0), new(-Half, Half, 0), new(-Half, Half, height), new(Half, Half, height),
+            new(l, foot), new(r, foot), new(r, edge), new(l, edge), new(0, 1, 0), SideShade, Direction.North);
+        Add(quads, new(Half, -Half, 0), new(Half, Half, 0), new(Half, Half, height), new(Half, -Half, height),
+            new(l, foot), new(r, foot), new(r, edge), new(l, edge), new(1, 0, 0), SideShade, Direction.East);
+        Add(quads, new(-Half, Half, 0), new(-Half, -Half, 0), new(-Half, -Half, height), new(-Half, Half, height),
+            new(l, foot), new(r, foot), new(r, edge), new(l, edge), new(-1, 0, 0), SideShade, Direction.West);
+
+        return new FoldMesh(quads.ToArray(), true);
+    }
+
+    /// <summary>
     /// A block drawn from its sheet's straight runs, like a frill wall: the image holds the east-west run above the
     /// centre row and the north-south run below it. The north-south run shows two thin rims either side of a middle,
     /// and the middle is the top. The east-west run's front, below the rows in the top's colour, is every side.

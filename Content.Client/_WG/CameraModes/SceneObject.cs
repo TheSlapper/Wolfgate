@@ -96,6 +96,9 @@ public sealed class SceneObject
     /// </summary>
     public ResPath? Frill;
 
+    /// <summary>A wall or window joined by corner pieces. Every side shows the band of its straight east-west run.</summary>
+    public bool Runs;
+
     /// <summary>The smoothing state prefix of a rimmed block's sheet, such as "wall-".</summary>
     public string? RimBase;
 

@@ -21,7 +21,8 @@ the eye (`ApplyEye`, or `ApplyLook` in first person) and adds four overlays:
 - `CameraModeMeshOverlay` (`WorldSpace`) draws the 3D scene over the stock floor picture.
 
 `CameraModeProfile.For` gives each view its floor squash, height scale and turn: perspective is tilted 45 degrees,
-isometric 35.26 degrees and turned 45 degrees.
+isometric 35.26 degrees and turned 45 degrees. In the tilted views `ApplyEye` keeps the picture's translation on
+whole render-target pixels, so the slanted floor art shifts by whole pixels as the eye moves instead of crawling.
 
 **Scene.** `CameraModesSystem.Scene.cs:Collect` queries the sprite tree over the view (stretched towards the
 bottom of the screen, except in first person, so tall things below the edge still rise into it) and sorts each sprite into a `SceneKind` in `Classify`: live mobs and
@@ -53,6 +54,8 @@ them to a builder. `SpriteAnalysis` holds the opaque mask, brightness and colour
 - `BlockBuilder` makes walls and windows (sprite on top, sides fold the top's border down, or use a drawn front face),
   doors (sprite on both faces), tables (slab, edge, rails and legs read from the sprite) and part-tile prisms (diagonal windows)
   from the outline of the sprite's opaque pixels, with the collision polygon standing in until the sprite is read.
+  A wall or window joined by corner pieces (`Corners` smoothing) shows on every side the same band, the south half
+  of its straight east-west run drawn under its own tile (`BuildRun`), so no side folds down a corner's bevel.
 - `ExtrudeBuilder` makes items as thin slabs with outline walls, lying barrels and lying round bodies.
 - `HullBuilder` makes a voxel hull for long sprites with side frames: solid where the front and side outlines overlap.
 - `FenceBuilder` makes one thin panel per collision strip for railings and fences. A climbable strip, like a

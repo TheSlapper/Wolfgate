@@ -128,6 +128,19 @@ public sealed partial class CameraModesSystem
     private readonly Dictionary<EntityUid, SceneObject> _objects = new();
     private readonly Dictionary<ulong, GeometryEntry> _geometry = new();
     private readonly Dictionary<(int Size, float Height), FoldMesh> _blocks = new();
+
+    /// <summary>Blocks joined by corner pieces, every side the band of their straight run.</summary>
+    private readonly Dictionary<(int Size, float Height), FoldMesh> _runBlocks = new();
+
+    /// <summary>The image size of a block joined by corner pieces: its own tile, and its straight run below it.</summary>
+    private const int RunSlot = 100;
+
+    /// <summary>
+    /// Corner piece states of a straight east-west run: a corner whose join runs clockwise (4) or counterclockwise (1)
+    /// from it. The south-east and north-west corners take 1, the north-east and south-west corners take 4.
+    /// </summary>
+    public const int RunEnd = 1;
+    public const int RunSide = 4;
     private readonly Dictionary<int, FoldMesh> _doors = new();
     private readonly Dictionary<ulong, FoldMesh> _prisms = new();
     private readonly Dictionary<int, FoldMesh> _sheets = new();
@@ -804,6 +817,16 @@ public sealed partial class CameraModesSystem
             obj.SlotSize = Math.Max(obj.SlotSize, Math.Max(FrillSlot, 2 * rsi.Size.Y + 4));
         }
 
+        // A wall or window joined by corner pieces shows its straight east-west run on every side, so no side folds
+        // down a corner piece's bevel.
+        obj.Runs = obj.Frill == null && obj.Kind is SceneKind.Block or SceneKind.Window && !LowWall(obj.Uid)
+                   && _smoothQuery.TryComp(obj.Uid, out var corners) && corners.Mode == IconSmoothingMode.Corners
+                   && sprite.Comp.BaseRSI is { } runRsi && runRsi.Size == new Vector2i(32, 32)
+                   && runRsi.TryGetState(corners.StateBase + RunEnd, out _)
+                   && runRsi.TryGetState(corners.StateBase + RunSide, out _);
+        if (obj.Runs)
+            obj.SlotSize = Math.Max(obj.SlotSize, RunSlot);
+
         obj.Chain = obj.Kind == SceneKind.Solid ? Chain(sprite, out obj.Joins) : null;
     }
 
@@ -1042,7 +1065,7 @@ public sealed partial class CameraModesSystem
                     break;
                 }
 
-                obj.Mesh = obj.Kind == SceneKind.Table ? TableMesh(obj.SlotSize) : BlockMesh(obj.SlotSize, BlockHeight);
+                obj.Mesh = obj.Kind == SceneKind.Table ? TableMesh(obj.SlotSize) : WallMesh(obj, BlockHeight);
                 if (obj.Kind == SceneKind.Window && TallArt(sprite))
                 {
                     obj.Fronted = false;
@@ -1191,6 +1214,10 @@ public sealed partial class CameraModesSystem
         // A window's image holds firmer glass than the same sprite drawn as anything else.
         if (obj.Kind == SceneKind.Window)
             obj.TextureKey = Mix(obj.TextureKey, 23);
+
+        // A block joined by corner pieces holds its straight run under its own tile.
+        if (obj.Runs)
+            obj.TextureKey = Mix(obj.TextureKey, 59);
 
         // A rimmed block is drawn from its sheet's straight runs, the same for every block of that sheet and tint.
         if (obj.Frill is { } sheet)
@@ -1434,6 +1461,21 @@ public sealed partial class CameraModesSystem
         {
             mesh = BlockBuilder.Build(new Vector2(slotSize / 2f, slotSize / 2f), height);
             _blocks[(slotSize, height)] = mesh;
+        }
+
+        return mesh;
+    }
+
+    /// <summary>A block joined by corner pieces, whose sides all show its straight run, else a plain block.</summary>
+    private FoldMesh WallMesh(SceneObject obj, float height)
+    {
+        if (!obj.Runs)
+            return BlockMesh(obj.SlotSize, height);
+
+        if (!_runBlocks.TryGetValue((obj.SlotSize, height), out var mesh))
+        {
+            mesh = BlockBuilder.BuildRun(new Vector2(obj.SlotSize / 2f, obj.SlotSize / 2f), height);
+            _runBlocks[(obj.SlotSize, height)] = mesh;
         }
 
         return mesh;
@@ -1942,6 +1984,7 @@ public sealed partial class CameraModesSystem
         _objects.Clear();
         _geometry.Clear();
         _blocks.Clear();
+        _runBlocks.Clear();
         _doors.Clear();
         _sheets.Clear();
         _tables.Clear();

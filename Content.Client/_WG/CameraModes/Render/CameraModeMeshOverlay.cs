@@ -2,6 +2,7 @@ using System.Numerics;
 using Content.Client._WG.CameraModes.Atlas;
 using Content.Client._WG.CameraModes.Fold;
 using Content.Client._WG.Vehicles.Turret;
+using Content.Client.IconSmoothing;
 using Content.Client.Parallax;
 using Content.Shared._WG.CameraModes;
 using Content.Shared._WG.Vehicles.Turret;
@@ -13,6 +14,7 @@ using Robust.Client.ResourceManagement;
 using Robust.Shared.Map;
 using Robust.Client.Graphics;
 using Robust.Shared.Graphics;
+using Robust.Shared.Graphics.RSI;
 using Robust.Shared.Enums;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Prototypes;
@@ -1127,6 +1129,37 @@ public sealed partial class CameraModeMeshOverlay : Overlay
         sprite.PostShader = post;
         if (obj.Kind == SceneKind.Mob)
             _sprite.SetOffset((obj.Uid, sprite), offset);
+
+        if (obj.Runs)
+            DrawRun(render, obj, sprite, centre);
+    }
+
+    /// <summary>
+    /// Draws a corner-smoothed block's straight east-west run in the tile below its own, from the corner pieces it would
+    /// show between two neighbours. See BlockBuilder.BuildRun.
+    /// </summary>
+    private void DrawRun(IRenderHandle render, SceneObject obj, SpriteComponent sprite, Vector2 centre)
+    {
+        if (!_entities.TryGetComponent(obj.Uid, out IconSmoothComponent? smooth) || sprite.BaseRSI is not { } rsi
+            || !rsi.TryGetState(smooth.StateBase + CameraModesSystem.RunEnd, out var end)
+            || !rsi.TryGetState(smooth.StateBase + CameraModesSystem.RunSide, out var side))
+        {
+            return;
+        }
+
+        // Each corner piece sits in its own corner of a full-tile frame: south-east in the south frame, north-east in
+        // the east, north-west in the north and south-west in the west. The image runs top row first from low y, so
+        // the run is drawn mirrored about the centre row.
+        var world = render.DrawingHandleWorld;
+        var transform = world.GetTransform();
+        world.SetTransform(Matrix3x2.CreateScale(1f, -1f, centre) * transform);
+        var box = Box2.FromDimensions(centre - new Vector2(16f, 48f), new Vector2(32f));
+        var tint = sprite.Color.WithAlpha(1f);
+        world.DrawTextureRect(end.GetFrame(RsiDirection.South, 0), box, tint);
+        world.DrawTextureRect(side.GetFrame(RsiDirection.East, 0), box, tint);
+        world.DrawTextureRect(end.GetFrame(RsiDirection.North, 0), box, tint);
+        world.DrawTextureRect(side.GetFrame(RsiDirection.West, 0), box, tint);
+        world.SetTransform(transform);
     }
 
     /// <summary>

@@ -221,6 +221,21 @@ public sealed partial class CameraModesSystem : EntitySystem
 
         view.Rotation = eye.Rotation - _yaw;
         view.Zoom = eye.Zoom * new Vector2(profile.Squash, 1f);
+
+        // The picture's translation is kept on whole pixels, so the slanted floor art keeps its pixel phase while the
+        // eye moves and only shifts by whole pixels.
+        view.Offset = eye.Offset;
+        var scale = MainViewport()?.CurrentRenderScale ?? 1;
+        view.GetViewMatrix(out var m, scale * new Vector2(EyeManager.PixelsPerMeter, -EyeManager.PixelsPerMeter));
+        var det = m.M11 * m.M22 - m.M12 * m.M21;
+        if (MathF.Abs(det) < 1e-6f)
+            return;
+
+        var d = new Vector2(MathF.Round(m.M31) - m.M31, MathF.Round(m.M32) - m.M32);
+        // A point's pixel is (x * M11 + y * M21, x * M12 + y * M22) plus the translation, so the centre moves by the
+        // inverse of that linear part.
+        var shift = new Vector2(d.X * m.M22 - d.Y * m.M21, d.Y * m.M11 - d.X * m.M12) / det;
+        view.Offset -= shift;
     }
 
     private void RestoreEye()
