@@ -63,13 +63,28 @@ public sealed partial class WGCrewMusterSystem : EntitySystem
         SubscribeLocalEvent<WGCrewComponent, MobSquadRallyEvent>(OnRally);
     }
 
-    /// <summary>Only fighters aboard their own ship muster: never the shuttle console, the guns, the radio or a crewman who never fights.</summary>
+    /// <summary>Only fighters aboard their own ship muster, and only against boarders.</summary>
     private void OnRallyJoin(Entity<WGCrewComponent> ent, ref MobSquadRallyJoinEvent args)
     {
         var (uid, crew) = ent;
         if (!_crew.IsFighter(uid, crew) || _weapons.IsStationCrew(uid)
-            || _crew.HomeGrid(uid, crew) is not { } home || Transform(uid).GridUid != home)
+            || _crew.HomeGrid(uid, crew) is not { } home || Transform(uid).GridUid != home || !BoarderKnown(uid, home))
             args.Cancelled = true;
+    }
+
+    /// <summary>Whether the crewman knows of a hostile aboard its home grid.</summary>
+    public bool BoarderKnown(EntityUid uid, EntityUid home)
+    {
+        if (!TryComp<MobSensesComponent>(uid, out var senses))
+            return false;
+
+        foreach (var known in senses.Known)
+        {
+            if (!TerminatingOrDeleted(known.Uid) && Transform(known.Uid).GridUid == home)
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>The crew rally at one of its posts aboard (<see cref="PickRally"/>), its places best first.</summary>

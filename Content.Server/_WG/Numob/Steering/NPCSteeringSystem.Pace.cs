@@ -2,6 +2,7 @@ using System.Numerics;
 using Content.Server._WG.Numob;
 using Content.Server.NPC.Components;
 using Content.Shared.Movement.Components;
+using Robust.Shared.Map;
 
 namespace Content.Server.NPC.Systems;
 
@@ -12,6 +13,24 @@ public sealed partial class NPCSteeringSystem
 {
     /// <summary>Slack on the distance a mob covers before its next steer, in tiles.</summary>
     private const float HoldMargin = 0.15f;
+
+    /// <summary>
+    /// Takes the nodes off a numob's path that the pathfinder has since rebuilt, and heads it for the next good one. True
+    /// when there were any, so it needs a new path.
+    /// </summary>
+    private bool MobDropsStaleNodes(EntityUid uid, NPCSteeringComponent steering, ref EntityCoordinates next)
+    {
+        if (!steering.CurrentPath.TryPeek(out var node) || node.IsValid() || !HasComp<NumobComponent>(uid))
+            return false;
+
+        while (steering.CurrentPath.TryPeek(out node) && !node.IsValid())
+        {
+            steering.CurrentPath.Dequeue();
+        }
+
+        next = GetTargetCoordinates(steering);
+        return true;
+    }
 
     /// <summary>
     /// Whether the mob holds its last course this tick instead of being steered. It is steered every tick when it

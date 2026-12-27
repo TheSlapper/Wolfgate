@@ -448,7 +448,13 @@ namespace Content.Server.NPC.Pathfinding
                 (layer, mask) = _physics.GetHardCollision(entity, fixtures);
             }
 
-            return new AStarPathRequest(start, end, flags, range, layer, mask, cancelToken);
+            // WOLFGATE(Numob) START: a numob prices smashing by its own melee
+            // return new AStarPathRequest(start, end, flags, range, layer, mask, cancelToken);
+            return new AStarPathRequest(start, end, flags, range, layer, mask, cancelToken)
+            {
+                WgSmashRate = WgSmashRate(entity),
+            };
+            // WOLFGATE END
         }
 
         public PathFlags GetFlags(EntityUid uid)

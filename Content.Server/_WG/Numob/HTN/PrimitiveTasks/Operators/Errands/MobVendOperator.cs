@@ -77,9 +77,15 @@ public sealed partial class MobVendOperator : MobOperator
             if (!_vendors.CanShop(owner)
                 || !_entManager.TryGetComponent<VendingMachineComponent>(machine, out var vendor)
                 || !_vendors.CanOrder(owner, machine, vendor)
-                || !_interaction.InRangeUnobstructed(owner, machine, Reach)
                 || _vendors.Product(owner, item) == null)
                 return HTNOperatorStatus.Failed;
+
+            // The walk ended short of the machine, such as one behind a counter: another machine is tried meanwhile.
+            if (!_interaction.InRangeUnobstructed(owner, machine, Reach))
+            {
+                _errands.Reject(owner, machine, TimeSpan.FromMinutes(1));
+                return HTNOperatorStatus.Failed;
+            }
 
             // AuthorizedVend returns void. Only a new ejection of this item counts as an order.
             _vending.AuthorizedVend(machine, owner, InventoryType.Regular, item, vendor);

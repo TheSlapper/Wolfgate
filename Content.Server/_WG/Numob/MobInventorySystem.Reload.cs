@@ -64,20 +64,41 @@ public sealed partial class MobInventorySystem
         item = default;
         if (TryGetAmmoWhitelist(gun, out var whitelist, out var magazine) && TryComp<MobItemUseComponent>(uid, out var use))
         {
+            TryComp<MobInventoryComponent>(uid, out var comp);
             if (magazine
-                && TryComp<MobInventoryComponent>(uid, out var comp)
+                && comp != null
                 && comp.EarlyReload > 0f
                 && _errands.MayRetry(uid, whitelist))
             {
-                var fuller = new MobItemQuery(whitelist, MinRounds: (int) (Capacity(gun) * comp.EarlyReload));
-                if (_items.TryFindItem((uid, use), fuller, out item, remember))
-                    return true;
+                if (TryRecallAmmo(uid, gun, true, comp, out var recalled, out item))
+                {
+                    if (recalled)
+                        return true;
+                }
+                else
+                {
+                    var fuller = new MobItemQuery(whitelist, MinRounds: (int) (Capacity(gun) * comp.EarlyReload));
+                    var found = _items.TryFindItem((uid, use), fuller, out item, remember);
+                    RememberAmmo(uid, gun, true, comp, found ? item : null);
+                    if (found)
+                        return true;
+                }
 
                 _errands.ClearRetry(uid, whitelist);
             }
 
-            if (_items.TryFindItem((uid, use), whitelist, true, out item, remember))
-                return true;
+            if (TryRecallAmmo(uid, gun, false, comp, out var any, out item))
+            {
+                if (any)
+                    return true;
+            }
+            else
+            {
+                var found = _items.TryFindItem((uid, use), whitelist, true, out item, remember);
+                RememberAmmo(uid, gun, false, comp, found ? item : null);
+                if (found)
+                    return true;
+            }
         }
 
         // A bottomless mob's own gun is its ammo, a battery gun's too: the reload fills it back up.
@@ -338,26 +359,39 @@ public sealed partial class MobInventorySystem
             if (comp != null)
                 comp.EmptySince = TimeSpan.Zero;
 
-            return !HandsBusy(uid) && ReloadsEarly(uid, gun) && PositionAllowsReload(uid);
+            return !HandsBusy(uid) && ReloadsEarly(uid, gun) && PositionAllowsReload(uid, comp?.EarlyItem);
         }
 
-        if (NeedsAmmo(gun) && !TryFindAmmo(uid, gun, out _))
+        var ammo = default(EntityUid);
+        if (NeedsAmmo(gun) && !TryFindAmmo(uid, gun, out ammo))
             return false;
 
         if (comp == null)
-            return PositionAllowsReload(uid);
+            return PositionAllowsReload(uid, ammo);
 
         var now = _timing.CurTime;
         if (comp.EmptySince == TimeSpan.Zero)
             comp.EmptySince = now;
 
-        return (now - comp.EmptySince).TotalSeconds >= comp.ReloadAnyway || PositionAllowsReload(uid);
+        return (now - comp.EmptySince).TotalSeconds >= comp.ReloadAnyway || PositionAllowsReload(uid, ammo);
     }
 
-    /// <summary>True when the mob is due an early reload but its position doesn't allow it.</summary>
+    /// <summary>True when the mob is due an early reload but must reach cover first. False for ammo it must fetch.</summary>
     public bool NeedsCoverToReload(EntityUid uid)
     {
-        return TryGetHeldGun(uid, out var gun) && !IsEmpty(gun) && ReloadsEarly(uid, gun) && !PositionAllowsReload(uid);
+        return TryGetHeldGun(uid, out var gun)
+            && !IsEmpty(gun)
+            && ReloadsEarly(uid, gun)
+            && Loose(uid, CompOrNull<MobInventoryComponent>(uid)?.EarlyItem) == null
+            && !PositionAllowsReload(uid);
+    }
+
+    /// <summary>The ammo when it lies off the mob. Null when carried or none.</summary>
+    private EntityUid? Loose(EntityUid uid, EntityUid? ammo)
+    {
+        return ammo is { } item && item.IsValid() && !TerminatingOrDeleted(item) && !_items.IsCarried(uid, item)
+            ? item
+            : null;
     }
 
     /// <summary>True when the gun is low but not empty, fuller ammo is found and no ally is reloading.</summary>
@@ -373,18 +407,18 @@ public sealed partial class MobInventorySystem
             return false;
 
         var now = _timing.CurTime;
-        if (!TryFindAmmo(uid, gun, out var item)
-            || item == gun
-            || !TakesLooseRounds(gun) && GetAmmo(item) <= MathF.Max(ammo, capacity * comp.EarlyReload))
-            return false;
+        if (now < comp.NextEarlyCheck && comp.EarlyGun == gun)
+            return comp.EarlyAnswer;
 
-        if (now >= comp.NextEarlyCheck)
-        {
-            comp.NextEarlyCheck = now + EarlyInterval;
-            comp.EarlyClear = !_squad.AllyReloading(uid);
-        }
+        comp.NextEarlyCheck = now + EarlyInterval;
+        comp.EarlyGun = gun;
+        comp.EarlyAnswer = TryFindAmmo(uid, gun, out var item)
+            && item != gun
+            && (TakesLooseRounds(gun) || GetAmmo(item) > MathF.Max(ammo, capacity * comp.EarlyReload))
+            && !_squad.AllyReloading(uid);
+        comp.EarlyItem = comp.EarlyAnswer ? item : default;
 
-        return comp.EarlyClear;
+        return comp.EarlyAnswer;
     }
 
     /// <summary>
@@ -577,7 +611,7 @@ public sealed partial class MobInventorySystem
     }
 
     /// <summary>False only when the mob knows the threat's position, isn't rushed and isn't hidden from it.</summary>
-    private bool PositionAllowsReload(EntityUid uid)
+    private bool PositionAllowsReload(EntityUid uid, EntityUid? ammo = null)
     {
         if (!TryComp<MobCoverComponent>(uid, out var cover)
             || _timing.CurTime < cover.NoCoverUntil
@@ -585,7 +619,9 @@ public sealed partial class MobInventorySystem
             || !_senses.TryGetThreatPosition(uid, out var threat))
             return true;
 
-        return _cover.IsHidden(threat, _transform.GetMapCoordinates(uid), cover.Margin);
+        // Ammo on the floor or in a locker is loaded where it lies, so that spot is the one that has to be hidden.
+        var spot = Loose(uid, ammo) is { } loose ? loose : uid;
+        return _cover.IsHidden(threat, _transform.GetMapCoordinates(spot), cover.Margin);
     }
 
     /// <summary>

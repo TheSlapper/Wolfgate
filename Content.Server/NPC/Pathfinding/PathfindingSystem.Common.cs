@@ -106,7 +106,15 @@ public sealed partial class PathfindingSystem
                 && !(isClimb && (request.Flags & PathFlags.Climbing) != 0x0))
             // WOLFGATE END
             {
-                modifier += 10f + end.Data.Damage / 100f;
+                // WOLFGATE(Numob) START: a numob pays the time it takes to break it, and won't plan a wall it can't
+                // modifier += 10f + end.Data.Damage / 100f;
+                if (request.WgSmashRate <= 0f)
+                    modifier += 10f + end.Data.Damage / 100f;
+                else if (WgSmashCost(request, end) is { } smash)
+                    modifier += smash;
+                else
+                    return 0f;
+                // WOLFGATE END
             }
             else if (isClimb && (request.Flags & PathFlags.Climbing) != 0x0)
             {

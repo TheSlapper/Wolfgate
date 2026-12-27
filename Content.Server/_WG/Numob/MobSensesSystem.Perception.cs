@@ -21,6 +21,7 @@ using Robust.Shared.Map.Components;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Prototypes;
+using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
 
@@ -42,16 +43,27 @@ public sealed partial class MobSensesSystem
     private TimeSpan _nextSoundSweep;
     private TimeSpan _nextLitSweep;
     private const int SweepAt = 256;
-    private const float OpenerRange = 1.5f;
+    private const float OpenerRange = 2f;
     private const float HeardAwarenessCap = 0.99f;
     private const float ConeEdgeSight = 0.3f;
     private static readonly TimeSpan LitMemory = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan SoundGap = TimeSpan.FromSeconds(0.75);
 
-    private readonly HashSet<EntityUid> _noticed = new();
+    private readonly WGStampedSet<EntityUid> _noticed = new();
     private readonly HashSet<Entity<PointLightComponent>> _lights = new();
     private readonly List<EntityUid> _fading = new();
     private readonly HashSet<Entity<MobSensesComponent>> _hearers = new();
+    private readonly Dictionary<(MapId Map, Vector2i Cell, float Radius), List<Entity<MobSensesComponent>>> _hearersAt = new();
+    private readonly Stack<List<Entity<MobSensesComponent>>> _spareHearers = new();
+    private GameTick _hearersTick;
+
+    /// <summary>Side of the squares sounds share their hearers' lookup by, in metres.</summary>
+    private const float HearCell = 8f;
+
+    private const float HalfDiagonal = 0.7072f;
+
+    /// <summary>How often the longest hearing range among awake mobs is sampled again.</summary>
+    private static readonly TimeSpan HearingSampleGap = TimeSpan.FromSeconds(1);
     private readonly HashSet<Entity<MobSensesComponent>> _watchers = new();
     private readonly Dictionary<EntityUid, (float Level, TimeSpan Until, bool Capped)> _lit = new();
     private readonly Dictionary<EntityUid, TimeSpan> _flashed = new();
@@ -219,8 +231,7 @@ public sealed partial class MobSensesSystem
             return;
 
         var now = _timing.CurTime;
-        // One upper bound per tick, including traits with unusually long hearing.
-        if (_hearingSample != now)
+        if (now < _hearingSample || now >= _hearingSample + HearingSampleGap)
         {
             _hearingSample = now;
             _hearingRange = 0f;
@@ -232,13 +243,12 @@ public sealed partial class MobSensesSystem
         if (_hearingRange <= 0f)
             return;
 
-        _hearers.Clear();
-        _lookup.GetEntitiesInRange(origin, _hearingRange * loudness, _hearers, LookupFlags.Uncontained);
         var fight = loud && TryComp<MobSensesComponent>(source, out var fighter) && fighter.Hostile != null ? fighter : null;
-        foreach (var (listener, senses) in _hearers)
+        foreach (var (listener, senses) in HearersNear(origin, _hearingRange * loudness))
         {
             // A quiet sound only matters to a mob with no hostile yet.
-            if (listener == source
+            if (senses.Deleted
+                || listener == source
                 || senses.HearingRange <= 0f
                 || (loud ? now < senses.NextHeard : senses.Hostile != null)
                 || !HasComp<ActiveNPCComponent>(listener))
@@ -298,6 +308,42 @@ public sealed partial class MobSensesSystem
                 senses.Awareness[source] = MathF.Min(HeardAwarenessCap,
                     senses.Awareness.GetValueOrDefault(source) + senses.HeardAwareness);
         }
+    }
+
+    /// <summary>The mobs that may hear a sound at the point, from one lookup per square and range a tick.</summary>
+    private List<Entity<MobSensesComponent>> HearersNear(MapCoordinates origin, float radius)
+    {
+        var tick = _timing.CurTick;
+        if (tick != _hearersTick)
+        {
+            _hearersTick = tick;
+            foreach (var list in _hearersAt.Values)
+            {
+                list.Clear();
+                _spareHearers.Push(list);
+            }
+
+            _hearersAt.Clear();
+        }
+
+        var cell = new Vector2i((int) MathF.Floor(origin.Position.X / HearCell),
+            (int) MathF.Floor(origin.Position.Y / HearCell));
+        var key = (origin.MapId, cell, radius);
+        if (_hearersAt.TryGetValue(key, out var found))
+            return found;
+
+        found = _spareHearers.TryPop(out var spare) ? spare : new List<Entity<MobSensesComponent>>();
+        var centre = new MapCoordinates((cell + new Vector2(0.5f, 0.5f)) * HearCell, origin.MapId);
+        _hearers.Clear();
+        _lookup.GetEntitiesInRange(centre, radius + HearCell * HalfDiagonal, _hearers, LookupFlags.Uncontained);
+        foreach (var hearer in _hearers)
+        {
+            found.Add(hearer);
+        }
+
+        _hearers.Clear();
+        _hearersAt[key] = found;
+        return found;
     }
 
     /// <summary>Whether the listener is hostile to the source: aggro on it, or hostile to one of its factions.</summary>
@@ -373,6 +419,11 @@ public sealed partial class MobSensesSystem
 
         senses.Awareness[hostile] = value;
         _noticed.Add(hostile);
+        // A calm mob's next look would come well after it should have noticed.
+        var soon = now + _ai.Pace(uid, senses.ContactSenseInterval);
+        if (soon < senses.NextSense)
+            senses.NextSense = soon;
+
         if (before < senses.SuspectAt && value >= senses.SuspectAt)
             SetAlert(uid, senses, position, now, MobAlertKind.Quiet);
 
@@ -433,9 +484,38 @@ public sealed partial class MobSensesSystem
         if (_flashed.TryGetValue(target, out var shotAt) && now < shotAt + senses.MuzzleReveal)
             return 1f;
 
+        if (LeavesTrail(target, now))
+            return 1f;
+
         return senses.WellLit <= 0f
             ? 1f
             : Math.Clamp(Brightness(target, senses.LightRange, now, senses.WellLit) / senses.WellLit, 0f, 1f);
+    }
+
+    /// <summary>When each target was last seen to leave a jetpack trail.</summary>
+    private readonly Dictionary<EntityUid, TimeSpan> _trails = new();
+
+    /// <summary>How long a puff of jetpack exhaust hangs, and how fast its wearer must move to leave one, as clients draw it.</summary>
+    private static readonly TimeSpan TrailTime = TimeSpan.FromSeconds(2);
+    private const float TrailSpeed = 1f;
+
+    /// <summary>Whether the target flies on a jetpack, or did a moment ago: its glowing trail shows where it is.</summary>
+    private bool LeavesTrail(EntityUid target, TimeSpan now)
+    {
+        if (TryComp<JetpackUserComponent>(target, out var user) && HasComp<ActiveJetpackComponent>(user.Jetpack)
+            && TryComp<PhysicsComponent>(target, out var body) && body.LinearVelocity.LengthSquared() >= TrailSpeed * TrailSpeed)
+        {
+            _trails[target] = now;
+            return true;
+        }
+
+        if (!_trails.TryGetValue(target, out var last))
+            return false;
+        if (now < last + TrailTime)
+            return true;
+
+        _trails.Remove(target);
+        return false;
     }
 
     /// <summary>Whether the target is as bright as the mob needs to see it at full range.</summary>
@@ -641,6 +721,7 @@ public sealed partial class MobSensesSystem
         _hearingSample = TimeSpan.MinValue;
         _lit.Clear();
         _flashed.Clear();
+        _trails.Clear();
         _carried.Clear();
         _nextSightSweep = _nextSoundSweep = _nextLitSweep = _nextRevealSweep = TimeSpan.Zero;
         _soundAt.Clear();

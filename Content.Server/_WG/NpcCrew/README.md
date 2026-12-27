@@ -42,8 +42,17 @@ on. From his post he also trims the fission reactor's control rods to its casing
 and out when it runs cold, and all the way in when the fuel is spent, the loop dry or the casing overheating; and
 every second he trims the turbine's stator load onto its best speed (up while it runs fast, in big steps while it
 overspeeds, down while it runs slow, halved when it stalls), its flow rate set at commissioning to the textbook
-100 L/s per gas channel plus 200. No
-stores, or no living engineer, and the ship goes dark; a ship stranded for fuel gets neither. A fighter whose roles
+100 L/s per gas channel plus 200. When any part of the
+ship is out of power (an APC's breaker off, or an APC flat with nothing feeding it, or a gunnery console, helm or
+thruster dark), any
+free hand aboard but the pilot and gunners gets it back, an engineer first, and drops other work for it: the breaker
+goes back on, or the plant is fuelled and lit. A burning machine waits for its fire to be out, and fire fighters take
+the fires under power machines, thrusters and consoles first. A burning tile one fire fighter can't reach is left by
+the whole crew for a while, so the next doesn't fetch the extinguisher only to fail the same way. One whose walk to
+the extinguisher gets stuck, or who is made pilot or gunner, lets it go for a crewmate. A shuttle console standing in a
+fire keeps its pilot, rather than a new one named every few seconds whom the fire keeps from it too. A lost machine, thruster or high or medium voltage
+cable is a vital rebuild, and the low voltage cable under the floors is one only while power is out. No stores, and the ship
+goes dark; a ship stranded for fuel gets none. A fighter whose roles
 leave no room for an engineer tops its own generators up whenever they run low, as long as any of its crew live.
 A persistent ship (a Reaver hub) is stocked to its prototype's `fuelStores` jars and stacks a generator (12 for the
 hubs: about eight hours of an AME at 0.6 units a second), and every five minutes `RestockFuel` tops its crate back up to
@@ -200,8 +209,11 @@ doctrine, the ADS `WGAdsAutomaton` and the machine doctrine. They are named as t
 server only; `EveryCrewTraitExists` checks them.
 
 A damaged ship is repaired with no order (`WGCrewWorkSystem.Standing.cs`, `wg.crew.standing_repair`): a lost tile, a
-destroyed snapshot structure or damage to repairable equipment marks the ship, and its deckhands and engineers take
-repair jobs until nothing is left. A marked ship is looked at 3 s after the first hit and then every 5 s, a crew works
+destroyed snapshot structure or damage to repairable equipment marks the ship, and its crew take repair jobs, deckhands
+and engineers first, until nothing is left. In a fight only what keeps the ship powered, flying and shooting is
+rebuilt or mended, and the hull waits for the fight to end. A vital rebuild no free hand takes goes to one tending a
+patient, who leaves the patient to the next helper. A hand stopped on its way by air it can't breathe turns its suit
+tank on and goes on, or without a sealed suit leaves the break to one who has it. A marked ship is looked at 3 s after the first hit and then every 5 s, a crew works
 at most three jobs at once, and a queued work order hands out the jobs instead. One look reads the ship's breaks and
 damaged things once for all its hands. Damaged things come from a list kept as damage lands, and the world's repairables
 are walked only on a ship's first look.
@@ -421,8 +433,8 @@ authorized and always answered as hostile, whatever the ship's command or zone s
 
 Readiness (`WGCrewReadinessSystem`) follows the ship's PA (ShipPa): general quarters, Code Red or Black is Battle, Code
 Yellow is Alert. At Battle every crewman but the shuttle console and the guns goes to his post and holds there
-(`WGCrewAtStationsPrecondition`, `WGCrewStationsCompound`); on-sight hands keep their weapons out
-(`WGCrewStationsArmsCompound`, and the auto-holster leaves them be); patrols stop. Any change of readiness ends breaks,
+(`WGCrewAtStationsPrecondition`, `WGCrewStationsCompound`). With a boarder known aboard, on-sight hands keep their
+weapons out (`WGCrewStationsArmsCompound`, and the auto-holster leaves them be). Patrols stop. Any change of readiness ends breaks,
 replans the crew and gets a bark (`stations`, `alert`, `stand-down`).
 
 Breaks run on numob's work board, the one break scheduler. `WGCrewDowntimeSystem` gives roster crew other than the
@@ -468,6 +480,9 @@ leave a hostile that is down, out cold or has surrendered. Other moves and holds
 ship fights again. A JudgeLine responder sends its guards after the nearest threat with attack orders, taken back
 when they stand down.
 
+Cooking and bar service are off for numob crews for now: the `WGCrewChef` and `WGCrewBartender` roles leave their
+components out, so what follows describes the systems as they run when the components are given.
+
 Chefs (`WGCrewChef`, duty Chef, post `WGShipCrewPostChef`, `chef.yml`) keep a small menu (`WGCrewChefComponent.Menu`:
 a recipe and a count each) stocked on the galley's serving counter (`WGCrewChefServeSpot` markers, else tables beside
 the post) (`WGCrewChefSystem`). A dish that runs short is cooked for real: the recipe's solid ingredients come from the
@@ -502,7 +517,10 @@ Medics (`WGCrewMedicComponent`, roles `WGCrewParamedic` and `WGCrewSurgeon` in `
 `WGCrewMedicSystem`. Once a second a free medic takes the patient most in need on his home grid or a ship docked to
 it: the dead who can be brought back and hearts in arrest, then the unconscious, the downed and bleeding, the downed,
 anyone who called for help, and anyone lying in a bed that heals. A paramedic takes anyone not yet in a bed, and those
-in beds with minor injuries; a surgeon works the beds. `WGCrewMayTreatEvent` on the home grid lets the ship refuse
+in beds with minor injuries; a surgeon works the beds. When no medic takes a downed or dead crewmate, the nearest
+idle crewman of its ship is called as a hand (rank `Hand`): it carries them to a bed, or the dead to the morgue, and
+gives CPR. A hand is given no kit, so the treatment that takes one is left to numob's aid, which fetches what it uses.
+`WGCrewMayTreatEvent` on the home grid lets the ship refuse
 someone (ShipCommand refuses the barred and the crew's attackers), and a medic never treats whoever attacked him. On a
 ship with no command he doesn't treat his faction's enemies either, so a crew leaves a boarder it shot where he lies, nor
 an NPC whose side is the one with the quarrel, so a trader's medic leaves dead Reavers alone.
@@ -698,11 +716,13 @@ server's timeout, which compared the seconds part of a reading's age instead of 
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewWeaponSystem.Engage.cs`](Systems/WGCrewWeaponSystem.Engage.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewWorkSystem.cs`](Systems/WGCrewWorkSystem.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewWorkSystem.Engineer.cs`](Systems/WGCrewWorkSystem.Engineer.cs)
+- [`Content.Server/_WG/NpcCrew/Systems/WGCrewWorkSystem.Guns.cs`](Systems/WGCrewWorkSystem.Guns.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewWorkSystem.Repair.cs`](Systems/WGCrewWorkSystem.Repair.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGCrewWorkSystem.Standing.cs`](Systems/WGCrewWorkSystem.Standing.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGGunnerDutySystem.cs`](Systems/WGGunnerDutySystem.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGGunnerDutySystem.LineOfFire.cs`](Systems/WGGunnerDutySystem.LineOfFire.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGGunnerDutySystem.PointDefence.cs`](Systems/WGGunnerDutySystem.PointDefence.cs)
+- [`Content.Server/_WG/NpcCrew/Systems/WGPilotDutySystem.CrewOutside.cs`](Systems/WGPilotDutySystem.CrewOutside.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGPilotDutySystem.cs`](Systems/WGPilotDutySystem.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGPilotDutySystem.Docking.cs`](Systems/WGPilotDutySystem.Docking.cs)
 - [`Content.Server/_WG/NpcCrew/Systems/WGPilotDutySystem.Navigation.cs`](Systems/WGPilotDutySystem.Navigation.cs)

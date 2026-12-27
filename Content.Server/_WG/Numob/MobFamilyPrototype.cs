@@ -1,6 +1,7 @@
 using Content.Server.NPC.HTN;
 using Content.Shared.NPC.Prototypes;
 using Content.Shared.Whitelist;
+using Content.Shared._WG.Numob;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._WG.Numob;
@@ -58,6 +59,10 @@ public sealed partial class MobFamilyPrototype : IPrototype
     /// <summary>Traits that members do not get from another trait's includes.</summary>
     [DataField]
     public List<ProtoId<MobTraitPrototype>> Without = new();
+
+    /// <summary>What members want (<see cref="MobMotivePrototype"/>), merged in order. None means they want everything.</summary>
+    [DataField]
+    public List<ProtoId<MobMotivePrototype>> Motives = new();
 
     /// <summary>
     /// The HTN root task members run, listing the subtrees the family uses in priority order. Null runs

@@ -15,6 +15,10 @@ public sealed partial class MobItemUseComponent : Component
     [DataField]
     public float SearchRange = 6f;
 
+    /// <summary>Reagent groups the mob eats and drinks for refreshment. An item with any other reagent is left.</summary>
+    [DataField]
+    public HashSet<string> RefreshmentGroups = new() { "Drinks", "Foods" };
+
     /// <summary>
     /// How far the mob goes to a supply point. 0 is any point in its home area, or on its home grid when it has no
     /// area. Below 0 it never uses one.
@@ -29,6 +33,10 @@ public sealed partial class MobItemUseComponent : Component
     /// <summary>How long the mob skips an item it failed to take or use.</summary>
     [DataField]
     public TimeSpan RejectTime = TimeSpan.FromSeconds(20);
+
+    /// <summary>How long after its last bite or sip the mob keeps a mask it pulled down for the meal down.</summary>
+    [DataField]
+    public TimeSpan MealMaskTime = TimeSpan.FromSeconds(8);
 
     /// <summary>Whether the mob treats its own wounds in a fight, with medicine it carries or finds.</summary>
     [DataField]

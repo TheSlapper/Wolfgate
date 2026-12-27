@@ -20,6 +20,13 @@ public sealed partial class NumobComponent : Component
     /// <summary>Earliest next protest, including after a player drops and grabs this captive again.</summary>
     public TimeSpan NextProtest;
 
+    /// <summary>Melee damage per second the mob deals to what it smashes, read by path costs off the main thread.</summary>
+    [ViewVariables]
+    public float SmashRate;
+
+    /// <summary>When <see cref="SmashRate"/> is next worked out.</summary>
+    public TimeSpan NextSmashRate;
+
     /// <summary>The last empty planning result traced, and when, so a repeat is written only now and then.</summary>
     [ViewVariables]
     public string? EmptyPlanTrace;
@@ -72,6 +79,10 @@ public sealed partial class NumobComponent : Component
     public HTNPlanJob? SeenJob;
     public HTNPlan? SeenPlan;
 
+    /// <summary>Planning attempts in a row that left the mob with no plan. Each doubles its wait for the next.</summary>
+    [ViewVariables]
+    public int EmptyPlans;
+
     /// <summary>Whether numob set the HTN vision ranges; the two below are put back when it stops.</summary>
     [ViewVariables]
     public bool VisionSet;
@@ -91,6 +102,14 @@ public sealed partial class NumobComponent : Component
     /// <summary>The blackboard's own NavInteract before numob set it, null if it had none.</summary>
     [ViewVariables]
     public bool? OriginalNavInteract;
+
+    /// <summary>Whether numob set NavClimb for vaulting. <see cref="OriginalNavClimb"/> is put back when it stops.</summary>
+    [ViewVariables]
+    public bool NavClimbSet;
+
+    /// <summary>The blackboard's own NavClimb before numob set it, null if it had none.</summary>
+    [ViewVariables]
+    public bool? OriginalNavClimb;
 
     /// <summary>Whether numob set NavAccess because the mob stands on its own grid, whose doors it opens.</summary>
     [ViewVariables]

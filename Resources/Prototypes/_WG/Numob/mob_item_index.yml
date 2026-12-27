@@ -1,0 +1,18 @@
+# MeleeWeapon is left out: nearly every item has it.
+- type: mobItemIndex
+  id: WGMobItemIndex
+  components:
+  - BallisticAmmoProvider
+  - CartridgeAmmo
+  - Gun
+  - Healing
+  - GasTank
+  - Hypospray
+  - ExplodeOnTrigger
+  - Prying
+  - Tool
+  - ShipRepairTool
+  - Spray
+  - DrainableSolution
+  - AmeFuelContainer
+  - ReactorPart

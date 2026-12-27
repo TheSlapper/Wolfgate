@@ -13,6 +13,7 @@ using Content.Shared.Weapons.Ranged.Components;
 using Robust.Shared.Map;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
+using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob;
 
@@ -133,6 +134,18 @@ public sealed partial class MobSensesSystem
     /// <summary>Wall rays the running sense pass may still cast for its fire line checks; below zero outside one.</summary>
     private int _fireLineRays = -1;
 
+    /// <summary>Ticks a wall answer stands for, as a clear shot does in <see cref="MobCombatSystem"/>.</summary>
+    private const uint WallTicks = 3;
+
+    /// <summary>Line ends within one cell of this size share a wall answer.</summary>
+    private const float WallCell = 0.5f;
+
+    private readonly Dictionary<(MapId Map, Vector2i From, Vector2i To), bool> _wallBefore = new();
+    private GameTick _wallBeforeTick;
+
+    /// <summary>Set when a wall ray wasn't cast for want of budget, so its answer isn't kept.</summary>
+    private bool _fireLineStarved;
+
     /// <summary>Whether an ally blocks a shot, with the mob's aim settings, or the defaults when it has none.</summary>
     public bool AllyInFireLine(EntityUid uid, MapCoordinates from, MapCoordinates to, MobAimComponent? aim, float bulletSpeed, float minSpread = 0f, bool checkPassThrough = false)
     {
@@ -222,15 +235,36 @@ public sealed partial class MobSensesSystem
         return false;
     }
 
-    /// <summary>Whether a wall blocks both edges of the line to the offset.</summary>
+    /// <summary>Whether a wall blocks both edges of the line to the offset, kept for <see cref="WallTicks"/>.</summary>
     private bool WallBefore(EntityUid uid, MapCoordinates from, Vector2 offset)
     {
         var distance = offset.Length();
         if (distance < 0.01f)
             return false;
 
+        var tick = _timing.CurTick;
+        if (tick < _wallBeforeTick || tick.Value - _wallBeforeTick.Value >= WallTicks)
+        {
+            _wallBefore.Clear();
+            _wallBeforeTick = tick;
+        }
+
+        var key = (from.MapId, WallCellOf(from.Position), WallCellOf(from.Position + offset));
+        if (_wallBefore.TryGetValue(key, out var wall))
+            return wall;
+
         var side = new Vector2(-offset.Y, offset.X) / distance * WallEdge;
-        return WallOnRay(uid, from, offset + side) && WallOnRay(uid, from, offset - side);
+        _fireLineStarved = false;
+        wall = WallOnRay(uid, from, offset + side) && WallOnRay(uid, from, offset - side);
+        if (!_fireLineStarved)
+            _wallBefore[key] = wall;
+
+        return wall;
+    }
+
+    private static Vector2i WallCellOf(Vector2 position)
+    {
+        return new Vector2i((int) MathF.Floor(position.X / WallCell), (int) MathF.Floor(position.Y / WallCell));
     }
 
     /// <summary>
@@ -240,7 +274,10 @@ public sealed partial class MobSensesSystem
     private bool WallOnRay(EntityUid uid, MapCoordinates from, Vector2 offset)
     {
         if (_fireLineRays == 0)
+        {
+            _fireLineStarved = true;
             return false;
+        }
 
         if (_fireLineRays > 0)
             _fireLineRays--;

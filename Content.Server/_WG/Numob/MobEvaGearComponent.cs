@@ -114,6 +114,14 @@ public sealed partial class MobEvaGearComponent : Component
     [DataField]
     public float AheadTime = 30f;
 
+    /// <summary>Seconds in air the mob can breathe before its suit's helmet comes down.</summary>
+    [DataField]
+    public float HelmetDownDelay = 10f;
+
+    /// <summary>When the mob last needed its helmet up, null once it is lowered.</summary>
+    [ViewVariables]
+    public TimeSpan? HelmetNeeded;
+
     /// <summary>Until when bad air that stopped the mob on its way counts as a reason to dress.</summary>
     [ViewVariables]
     public TimeSpan AheadUntil;

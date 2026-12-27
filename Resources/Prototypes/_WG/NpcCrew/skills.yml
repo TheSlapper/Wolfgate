@@ -14,8 +14,8 @@
     semiAutoInterval: 0.35
     burstMin: 3
     burstMax: 5
-    pauseMin: 0.4
-    pauseMax: 0.8
+    pauseMin: 0.2
+    pauseMax: 0.4
     rampTime: 2
   - type: MobMorale
     base: 0.5
@@ -40,8 +40,8 @@
     semiAutoInterval: 0.25
     burstMin: 4
     burstMax: 7
-    pauseMin: 0.25
-    pauseMax: 0.6
+    pauseMin: 0.15
+    pauseMax: 0.3
     rampTime: 1.5
   - type: MobMorale
     base: 0.6
@@ -67,8 +67,8 @@
     semiAutoInterval: 0.2
     burstMin: 5
     burstMax: 8
-    pauseMin: 0.2
-    pauseMax: 0.45
+    pauseMin: 0.1
+    pauseMax: 0.2
     rampTime: 1
   - type: MobMorale
     base: 0.7
@@ -94,8 +94,8 @@
     semiAutoInterval: 0.15
     burstMin: 5
     burstMax: 9
-    pauseMin: 0.15
-    pauseMax: 0.35
+    pauseMin: 0.05
+    pauseMax: 0.15
     rampTime: 0.75
   - type: MobMorale
     base: 0.8

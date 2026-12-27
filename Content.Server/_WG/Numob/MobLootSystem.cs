@@ -10,6 +10,7 @@ using Content.Shared.Mobs.Components;
 using Content.Shared.NPC;
 using Content.Shared.NPC.Systems;
 using Content.Shared.Popups;
+using Content.Shared.Projectiles;
 using Content.Shared.Storage;
 using Content.Shared.Strip;
 using Content.Shared.Strip.Components;
@@ -27,6 +28,7 @@ namespace Content.Server._WG.Numob;
 public sealed partial class MobLootSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private IComponentFactory _factory = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private EntityTableSystem _tables = default!;
@@ -143,7 +145,7 @@ public sealed partial class MobLootSystem : EntitySystem
     }
 
     /// <summary>The most wanted loose item in sight, the nearest of equals.</summary>
-    private EntityUid? FindOnFloor(Entity<MobLootComponent> ent, MapCoordinates own)
+    private EntityUid? FindOnFloor(Entity<MobLootComponent> ent, MapCoordinates own, Func<EntityUid, bool>? check = null)
     {
         var best = NoRank;
         var nearest = ent.Comp.Range;
@@ -158,6 +160,7 @@ public sealed partial class MobLootSystem : EntitySystem
             if (rank > best
                 || rank == best && distance > nearest
                 || !CanTake(ent, item, rank)
+                || check?.Invoke(item) == false
                 || !_senses.CanSee(own, position))
                 continue;
 
@@ -518,6 +521,9 @@ public sealed partial class MobLootSystem : EntitySystem
     /// <summary>Whether the item passes the want's whitelist or is something one of its tables spawns.</summary>
     private bool Matches(MobWant want, EntityUid item)
     {
+        if (_whitelist.IsWhitelistPass(want.Blacklist, item))
+            return false;
+
         if (_whitelist.IsWhitelistPass(want.Whitelist, item))
             return true;
 
@@ -561,7 +567,7 @@ public sealed partial class MobLootSystem : EntitySystem
     /// <summary>The index of the first want the item matches. Lower is wanted more.</summary>
     private int Rank(Entity<MobLootComponent> ent, EntityUid item)
     {
-        if (HasComp<VirtualItemComponent>(item) || HasComp<UnremoveableComponent>(item))
+        if (HasComp<VirtualItemComponent>(item) || HasComp<UnremoveableComponent>(item) || DispensesOther(item))
             return NoRank;
 
         for (var i = 0; i < ent.Comp.Wants.Count; i++)
@@ -571,6 +577,14 @@ public sealed partial class MobLootSystem : EntitySystem
         }
 
         return NoRank;
+    }
+
+    /// <summary>Whether the item is built like an ammo box but dispenses something else, such as swabs.</summary>
+    private bool DispensesOther(EntityUid item)
+    {
+        return CompOrNull<BallisticAmmoProviderComponent>(item)?.Proto is { } id && _proto.TryIndex(id, out var proto)
+               && !proto.TryComp<CartridgeAmmoComponent>(out _, _factory) && !proto.TryComp<AmmoComponent>(out _, _factory)
+               && !proto.TryComp<ProjectileComponent>(out _, _factory);
     }
 
     /// <summary>How many items the mob holds or wears, bags included, that match the want.</summary>

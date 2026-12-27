@@ -18,11 +18,11 @@ public sealed partial class MobMeleeReactComponent : Component
 
     /// <summary>Shortest time into a heavy windup before the mob answers it.</summary>
     [DataField]
-    public float ReactMin = 0.3f;
+    public float ReactMin = 0.15f;
 
     /// <summary>Longest time into a heavy windup before the mob answers it.</summary>
     [DataField]
-    public float ReactMax = 0.55f;
+    public float ReactMax = 0.3f;
 
     /// <summary>Weight of raising guard against a heavy windup.</summary>
     [DataField]

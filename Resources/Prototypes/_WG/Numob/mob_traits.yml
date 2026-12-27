@@ -9,7 +9,7 @@
     hearingRange: 12
     alertMemory: 15
     visionAngle: 240
-    calmPlanInterval: 1
+    calmPlanInterval: 3
   - type: MobLeash
     range: 15
   includes:
@@ -29,10 +29,13 @@
     - Flashed
     - Stun
     - KnockedDown
+  # Sight matches a player's screen, about 15 tiles to the side and 17 into its corners.
   - type: MobSenses
     safePursuit: true
     visionAngle: 200
-    calmPlanInterval: 1
+    visionRange: 15
+    threatSightRange: 17
+    calmPlanInterval: 3
   - type: MobLeash
     range: 25
     area: true
@@ -46,6 +49,7 @@
   - SparesWindows
   - Aims
   - OpensDoors
+  - Vaults
   - HeavyMelee
   - UsesItems
   - Searches
@@ -82,24 +86,32 @@
   layer: Ability
   components:
   - type: MobAim
-    reactionMin: 0.2
-    reactionMax: 0.3
-    reactionSpread: 0.15
+    reactionMin: 0.1
+    reactionMax: 0.15
+    reactionSpread: 0.05
     missStart: 0.5
     missEnd: 0.1
     rampTime: 1.5
     burstMin: 4
     burstMax: 7
-    pauseMin: 0.25
-    pauseMax: 0.6
+    pauseMin: 0.15
+    pauseMax: 0.3
     hitGap: 0.2
     firstMiss: true
+    pointBlankRange: 2.5
+    offScreenDelay: 0.5
 
 - type: mobTrait
   id: OpensDoors
   layer: Ability
   components:
   - type: MobDoorUse
+
+- type: mobTrait
+  id: Vaults
+  layer: Ability
+  components:
+  - type: MobVault
 
 # Fetches what meets a need it finds it has, such as a prying tool for a dead door, before going on (mob_needs.yml).
 - type: mobTrait
@@ -276,9 +288,9 @@
         priority: 3
       Rout:
         priority: 3
+      # No remember: the "again" line comes from the group's memory, only after the target was gone its againGap.
       Contact:
         priority: 2
-        remember: true
       Gun:
         priority: 2
       Rushed:
@@ -315,7 +327,7 @@
   layer: Body
   components:
   - type: MobSenses
-    calmPlanInterval: 1
+    calmPlanInterval: 3
   - type: MobLeash
     range: 12
     hard: true
@@ -332,7 +344,7 @@
     sparesSurrendered: false
     alertRange: 0
     hearAllies: false
-    calmPlanInterval: 1
+    calmPlanInterval: 3
   includes:
   - Leashed
   - Dormant
@@ -544,14 +556,14 @@
   - type: MobLeash
     range: 40
   - type: MobAim
-    reactionMin: 0.1
-    reactionMax: 0.2
+    reactionMin: 0.05
+    reactionMax: 0.1
     missStart: 0.7
     missEnd: 0.3
     burstMin: 4
     burstMax: 8
-    pauseMin: 0.2
-    pauseMax: 0.6
+    pauseMin: 0.1
+    pauseMax: 0.3
 
 - type: mobTrait
   id: Raider
@@ -840,26 +852,32 @@
 - type: mobTrait
   id: LootArea
   layer: Ability
-  # Picks what it wants off the floor and out of the storage on its home grid, and nothing else.
+  # Picks what it wants off the floor and out of the storage on its home grid. With a jetpack, off wrecks too.
   includes:
   - LootWants
+  - SearchesWrecks
   components:
   - type: MobLoot
     floor: true
     storage: true
 
-# What LootBodies and LootArea go for, most wanted first. Not listed on a family by itself.
+- type: mobTrait
+  id: SearchesWrecks
+  layer: Ability
+  # Fetches what it wants, and medicine for the hurt, from wrecks and open space near its ship. Needs a jetpack, a
+  # sealed suit and air.
+  includes:
+  - LootWants
+  components:
+  - type: MobWrecks
+
+# What LootBodies, LootArea and SearchesWrecks go for, most wanted first. Not listed on a family by itself.
 - type: mobTrait
   id: LootWants
   layer: Ability
   components:
   - type: MobLoot
     wants:
-    - whitelist:
-        components:
-        - Healing
-        - Hypospray
-      max: 3
     - whitelist:
         components:
         - BallisticAmmoProvider
@@ -1007,8 +1025,8 @@
     itemPunishChance: 0.1
     guardBreakChance: 0.25
     backstabChance: 0.25
-    reactMin: 0.45
-    reactMax: 0.8
+    reactMin: 0.25
+    reactMax: 0.4
     guard: 3
     stepBack: 1
     punishChance: 0.25
@@ -1043,8 +1061,8 @@
     itemPunishChance: 0.3
     guardBreakChance: 0.6
     backstabChance: 0.7
-    reactMin: 0.2
-    reactMax: 0.4
+    reactMin: 0.1
+    reactMax: 0.2
     guard: 1
     parry: 2
     stepBack: 1.5
@@ -1155,6 +1173,7 @@
   components:
   - type: MobComms
     kind: Radio
+    recallCooldown: 10
 
 - type: mobTrait
   id: Eva

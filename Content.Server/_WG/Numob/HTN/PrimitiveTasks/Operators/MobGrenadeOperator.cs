@@ -2,7 +2,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Content.Server.NPC;
 using Content.Server.NPC.HTN;
-using Content.Shared.Interaction;
 using Robust.Shared.Map;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
@@ -18,7 +17,7 @@ public sealed partial class MobGrenadeOperator : MobOperator
 
     [Dependency] private IEntityManager _entManager = default!;
     private MobGrenadeSystem _grenades = default!;
-    private RotateToFaceSystem _rotate = default!;
+    private NumobSystem _ai = default!;
     private SharedTransformSystem _xform = default!;
 
     /// <summary>Blackboard key of a grenade an earlier task found to pick up. Unset, the mob throws one it carries.</summary>
@@ -64,7 +63,7 @@ public sealed partial class MobGrenadeOperator : MobOperator
     {
         base.Initialize(sysManager);
         _grenades = sysManager.GetEntitySystem<MobGrenadeSystem>();
-        _rotate = sysManager.GetEntitySystem<RotateToFaceSystem>();
+        _ai = sysManager.GetEntitySystem<NumobSystem>();
         _xform = sysManager.GetEntitySystem<SharedTransformSystem>();
     }
 
@@ -111,7 +110,7 @@ public sealed partial class MobGrenadeOperator : MobOperator
         if (!_entManager.TryGetComponent<MobArmedGrenadeComponent>(owner, out var armed))
             return HTNOperatorStatus.Finished;
 
-        _rotate.TryFaceCoordinates(owner, _xform.ToMapCoordinates(armed.At).Position);
+        _ai.FaceTo(owner, _xform.ToMapCoordinates(armed.At).Position);
         return _grenades.Tick(owner) ? HTNOperatorStatus.Finished : HTNOperatorStatus.Continuing;
     }
 

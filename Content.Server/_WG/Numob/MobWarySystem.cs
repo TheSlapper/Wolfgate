@@ -7,7 +7,7 @@ using Content.Shared.NPC.Components;
 using Content.Shared.NPC.Prototypes;
 using Content.Shared.NPC.Systems;
 using Content.Shared.Weapons.Melee;
-using Robust.Shared.Audio.Systems;
+using Content.Shared._WG.Performance;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
@@ -30,7 +30,7 @@ public sealed partial class MobWarySystem : EntitySystem
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private NpcFactionSystem _faction = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
-    [Dependency] private SharedAudioSystem _audio = default!;
+    [Dependency] private SharedWGLightSoundSystem _audio = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
 
     /// <summary>The <see cref="MobAggroSystem"/> owner of the aggro a wary mob takes to fight its threat.</summary>

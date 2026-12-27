@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using Content.Server._WG.Numob.HTN;
 using Content.Server._WG.NpcCrew.Components;
@@ -6,6 +7,7 @@ using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Pathfinding;
 using Content.Server.Shuttles.Components;
+using Content.Shared.DoAfter;
 using Content.Shared._WG.CCVar;
 using Content.Shared.Mobs;
 using Content.Shared.Mobs.Components;
@@ -45,6 +47,7 @@ public sealed partial class NumobSystem : EntitySystem
     [Dependency] private MobFamilySystem _family = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private NPCSystem _npc = default!;
+    [Dependency] private SharedDoAfterSystem _doAfter = default!;
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private Content.Server.Atmos.EntitySystems.AtmosphereSystem _atmos = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -88,6 +91,12 @@ public sealed partial class NumobSystem : EntitySystem
     /// <summary>Most rethinks replanned in one tick; the rest carry over to the next.</summary>
     private const int MaxRethinks = 8;
 
+    /// <summary>Most doublings of the idle plan wait after attempts that found no plan.</summary>
+    private const int MaxEmptyPlanDoublings = 4;
+
+    /// <summary>Longest idle plan wait those doublings reach, in seconds.</summary>
+    private const float MaxEmptyPlanWait = 1f;
+
     /// <summary>A rethink whose sense pass hasn't come by then replans anyway.</summary>
     private static readonly TimeSpan RethinkWait = TimeSpan.FromSeconds(0.5);
 
@@ -117,6 +126,7 @@ public sealed partial class NumobSystem : EntitySystem
         SubscribeLocalEvent<NumobComponent, MapInitEvent>(OnMapInit);
         InitializeRestraints();
         SubscribeLocalEvent<NumobComponent, MobStateChangedEvent>(OnMobStateChanged);
+        SubscribeLocalEvent<NumobComponent, EntParentChangedMessage>(OnParentChanged);
         SubscribeLocalEvent<NumobComponent, EntityZombifiedEvent>(OnZombified);
         SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnPrototypesReloaded);
         InitializeStats();
@@ -174,6 +184,7 @@ public sealed partial class NumobSystem : EntitySystem
             SetPlanEarlyExit(htn, false);
             RestoreVision(ent, htn);
             RestoreDoorUse(ent, htn);
+            RestoreVault(ent, htn);
             if (ent.Comp.ActiveRoot != null
                 && !ent.Comp.KeptRoot
                 && PrototypeRoot(ent) is { } original)
@@ -189,6 +200,7 @@ public sealed partial class NumobSystem : EntitySystem
     private void OnPrototypesReloaded(PrototypesReloadedEventArgs args)
     {
         _plans.Clear();
+        ResetIndexSources();
 
         if (args.WasModified<MobFamilyPrototype>())
             Reroot();
@@ -361,6 +373,7 @@ public sealed partial class NumobSystem : EntitySystem
             SetPlanEarlyExit(htn, false);
             RestoreVision(ent, htn);
             RestoreDoorUse(ent, htn);
+            RestoreVault(ent, htn);
         }
 
         ent.Comp.AddedComponents.Clear();
@@ -935,6 +948,8 @@ public sealed partial class NumobSystem : EntitySystem
             || (position - senses.StuckPosition).Length() > senses.StuckDistance
             // What it walked to was deleted, so there is nowhere left to be stuck on the way to.
             || !steering.Coordinates.IsValid(EntityManager)
+            // Work on a door or a climb in its way takes a while.
+            || steering.DoAfterId is { } work && _doAfter.GetStatus(work) == DoAfterStatus.Running
             // A mob standing beside what it walks to, such as its melee target, is where it wants to be.
             || (_transform.ToMapCoordinates(steering.Coordinates).Position - position).Length() <= senses.StuckNear
             // A mob breaking through an obstacle stands still while its swings land, and between them.
@@ -1049,9 +1064,13 @@ public sealed partial class NumobSystem : EntitySystem
 
             SyncHomeAccess(uid, ai, htn);
             SyncSpaceWalk(uid, htn);
+            SyncVault((uid, ai), htn);
             TraceWalk(uid);
 
             _sensesQuery.TryComp(uid, out var senses);
+            if (senses?.OwnSmash == true)
+                RefreshSmashRate(uid, ai, now);
+
             if (senses != null)
             {
                 if (senses.StuckTime > 0f && now >= senses.NextStuckCheck)
@@ -1110,9 +1129,14 @@ public sealed partial class NumobSystem : EntitySystem
                 && (senses.Hostile != null || now < senses.AlertUntil))
             {
                 // A mob with no plan waits at most its own plan interval, or the idle one with a hostile or alert.
+                // Each attempt in a row that found nothing doubles the idle wait, up to a second: the same tree on
+                // the same senses rarely finds a plan three ticks later, and a rethink still plans at once.
                 var wait = senses.IdlePlanInterval;
                 if (wait > 0f)
+                {
+                    wait = MathF.Min(wait * (1 << ai.EmptyPlans), MathF.Max(wait, MaxEmptyPlanWait));
                     htn.PlanAccumulator = MathF.Min(htn.PlanAccumulator, wait);
+                }
             }
         }
 
@@ -1163,6 +1187,18 @@ public sealed partial class NumobSystem : EntitySystem
         var names = new HashSet<string>(plan.Add.Keys);
         names.UnionWith(plan.Replace.Keys);
         return names;
+    }
+
+    /// <summary>The merged values a family's traits give one component, read only, as every member gets them.</summary>
+    public bool TryGetTraitComponent<T>(MobFamilyPrototype family, [NotNullWhen(true)] out T? component)
+        where T : class, IComponent, new()
+    {
+        var plan = GetPlan(family, new List<ProtoId<MobTraitPrototype>>(), null);
+        var name = _factory.GetComponentName<T>();
+        component = plan.Add.TryGetValue(name, out var added) ? added.Component as T
+            : plan.Replace.TryGetValue(name, out var replaced) ? replaced.Component as T
+            : null;
+        return component != null;
     }
 
     /// <summary>The merged traits and the components they add to or replace on a mob.</summary>
@@ -1228,7 +1264,8 @@ public sealed partial class NumobSystem : EntitySystem
     /// <summary>Lets the mob's paths cross open space while it can move there, such as with a jetpack.</summary>
     private void SyncSpaceWalk(EntityUid uid, HTNComponent htn)
     {
-        var can = CanMoveInSpace(uid);
+        // A mob with a purpose leaves the hull only for a reason (MobMotiveSystem.MayGoOutside), not as a shortcut.
+        var can = CanMoveInSpace(uid) && _motives.MayGoOutside(uid);
         // The key is only ever set to true, so its presence is the setting.
         if (htn.Blackboard.ContainsKey(PathfindingSystem.WgSpaceKey) == can)
             return;
@@ -1255,10 +1292,15 @@ public sealed partial class NumobSystem : EntitySystem
     {
         open = default;
         var xform = Transform(uid);
-        if (xform.GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var gridComp))
-            return false;
+        return xform.GridUid is { } grid && TryComp<MapGridComponent>(grid, out var gridComp)
+               && TryNearestOpenSpace((grid, gridComp), _map.CoordinatesToTile(grid, gridComp, xform.Coordinates), range, out open);
+    }
 
-        var origin = _map.CoordinatesToTile(grid, gridComp, xform.Coordinates);
+    /// <summary>The nearest cell of open space to a tile of the grid within the range.</summary>
+    public bool TryNearestOpenSpace(Entity<MapGridComponent> hull, Vector2i origin, int range, out EntityCoordinates open)
+    {
+        open = default;
+        var (grid, gridComp) = hull;
         foreach (var tile in MobHazardSystem.TilesOutward(origin, range))
         {
             if (_map.TryGetTileRef(grid, gridComp, tile, out var tileRef) && !tileRef.Tile.IsEmpty

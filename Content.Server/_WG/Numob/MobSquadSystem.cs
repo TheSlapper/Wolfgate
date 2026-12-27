@@ -20,6 +20,7 @@ public sealed partial class MobSquadSystem : EntitySystem
     [Dependency] private MobCombatSystem _combat = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobStateSystem _mobState = default!;
+    [Dependency] private MobTacticsSystem _tactics = default!;
 
     private readonly Dictionary<EntityUid, List<EntityUid>> _holders = new();
 

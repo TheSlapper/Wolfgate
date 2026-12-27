@@ -69,13 +69,14 @@ public sealed partial class MobSensesSystem : EntitySystem
     private readonly List<EntityUid> _hostiles = new();
     private readonly HashSet<EntityUid> _held = new();
     private readonly HashSet<EntityUid> _heardShooters = new();
-    private readonly Dictionary<EntityUid, int> _crowd = new();
-    private readonly Dictionary<EntityUid, int> _hunters = new();
-    private readonly Dictionary<MobKnownHostile, MapCoordinates> _knownAt = new();
-    private readonly HashSet<EntityUid> _firstSeen = new();
+    // Cleared every pass: stamped, so a clear costs nothing however crowded an earlier pass was.
+    private readonly WGStampedDictionary<EntityUid, int> _crowd = new();
+    private readonly WGStampedDictionary<EntityUid, int> _hunters = new();
+    private readonly WGStampedDictionary<MobKnownHostile, MapCoordinates> _knownAt = new();
+    private readonly WGStampedSet<EntityUid> _firstSeen = new();
 
-    /// <summary>How long a sight ray between two entities is trusted.</summary>
-    private static readonly TimeSpan SightMemory = TimeSpan.FromSeconds(0.1);
+    /// <summary>How long a sight ray between two entities is trusted. Longer than the 0.2 s contact pass.</summary>
+    private static readonly TimeSpan SightMemory = TimeSpan.FromSeconds(0.25);
     private TimeSpan _nextSightSweep;
     private TimeSpan _nextRevealSweep;
     private const int SightSweepAt = 1024;
@@ -99,10 +100,10 @@ public sealed partial class MobSensesSystem : EntitySystem
     private readonly Dictionary<EntityUid, TimeSpan> _revealed = new();
 
     /// <summary>What the running pass saw of each candidate, worked out before they are judged.</summary>
-    private readonly Dictionary<EntityUid, PassSight> _passSight = new();
+    private readonly WGStampedDictionary<EntityUid, PassSight> _passSight = new();
     private readonly List<(EntityUid Uid, float Order)> _sightOrder = new();
 
-    private readonly Dictionary<EntityUid, bool> _allies = new();
+    private readonly WGStampedDictionary<EntityUid, bool> _allies = new();
     private EntityUid _alliesOf;
     private GameTick _alliesTick;
 
@@ -211,6 +212,8 @@ public sealed partial class MobSensesSystem : EntitySystem
         senses.NoPath = hostile;
         senses.NoPathPosition = at;
         senses.NoPathAt = _timing.CurTime;
+        if (hostile is { } unreachable && Find(senses.Known, unreachable) is { } entry)
+            entry.UnreachableUntil = senses.NoPathAt + senses.UnreachableMemory;
     }
 
     /// <summary>Marks the hostile let go now, so an ally's report no newer than this is not taken up again.</summary>
@@ -249,16 +252,15 @@ public sealed partial class MobSensesSystem : EntitySystem
             && SightRay(viewer, target, from, to, _timing.CurTime);
     }
 
-    /// <summary>
-    /// Whether nothing occludes the line from the viewer to the target, cached per pair for 0.1 seconds. A sense pass
-    /// casts <paramref name="fresh"/> and refreshes the cache for the other readers.
-    /// </summary>
-    private bool SightRay(EntityUid viewer, EntityUid target, MapCoordinates from, MapCoordinates to, TimeSpan now,
-        bool fresh = false)
+    /// <summary>Whether nothing occludes the line between the two. Kept both ways for <see cref="SightMemory"/>.</summary>
+    private bool SightRay(EntityUid viewer, EntityUid target, MapCoordinates from, MapCoordinates to, TimeSpan now)
     {
         var key = (viewer, target);
-        if (!fresh && _sight.TryGetValue(key, out var cached) && now < cached.Until)
+        if (_sight.TryGetValue(key, out var cached) && now < cached.Until)
+        {
+            _ai.Tally(NumobStat.SightShared);
             return cached.Seen;
+        }
 
         if (_sight.Count >= SightSweepAt && now >= _nextSightSweep)
         {
@@ -268,6 +270,7 @@ public sealed partial class MobSensesSystem : EntitySystem
 
         var seen = CanSee(from, to);
         _sight[key] = (seen, now + SightMemory);
+        _sight[(target, viewer)] = (seen, now + SightMemory);
         return seen;
     }
 

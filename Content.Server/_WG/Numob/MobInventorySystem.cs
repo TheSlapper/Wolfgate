@@ -87,6 +87,7 @@ public sealed partial class MobInventorySystem : EntitySystem
         SubscribeLocalEvent<BallisticAmmoProviderComponent, MobItemCandidateEvent>(OnBallisticCandidate);
         SubscribeLocalEvent<GunComponent, MobItemCandidateEvent>(OnGunCandidate);
         SubscribeLocalEvent<PrototypesReloadedEventArgs>(OnPrototypesReloaded);
+        InitializeAmmoMemory();
 
         LoadKits();
     }
@@ -101,6 +102,7 @@ public sealed partial class MobInventorySystem : EntitySystem
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
+        SweepAmmoMemory();
 
         if (_pending.Count == 0)
             return;

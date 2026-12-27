@@ -9,6 +9,7 @@ public sealed partial class NPCSteeringSystem
 {
     [Dependency] private MobHazardSystem _mobHazard = default!;
     [Dependency] private MobEvaGearSystem _mobGear = default!;
+    [Dependency] private MobEvaSystem _mobEva = default!;
 
     /// <summary>
     /// Whether a hazard-aware mob's next step is onto a tile that would hurt it, when it isn't in one already. A mob
@@ -28,6 +29,13 @@ public sealed partial class NPCSteeringSystem
             || _mobHazard.InHazard((uid, hazard))
             || _mobGear.HasClaim(uid))
             return false;
+
+        if (_mobEva.BreatheFromTank(uid) && !_mobHazard.IsHazard((uid, hazard), target))
+        {
+            if (_numob.Tracing)
+                _numob.TraceNote(uid, "walk", $"hazard ahead at {target.Position:0.0}: internals on, walks on");
+            return false;
+        }
 
         var ahead = new MobHazardAheadEvent();
         RaiseLocalEvent(uid, ref ahead);

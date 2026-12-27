@@ -6,7 +6,7 @@ using Content.Shared.NPC.Systems;
 using Content.Shared.Damage;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Speech.Components;
-using Robust.Shared.Audio.Systems;
+using Content.Shared._WG.Performance;
 using Robust.Shared.Map;
 using Robust.Shared.Player;
 using Robust.Shared.Random;
@@ -30,7 +30,7 @@ public sealed partial class MobBarkSystem : EntitySystem
     [Dependency] private NpcFactionSystem _faction = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
-    [Dependency] private SharedAudioSystem _audio = default!;
+    [Dependency] private SharedWGLightSoundSystem _audio = default!;
 
     public const string Again = "again";
     private const int ReplyPriority = 1;

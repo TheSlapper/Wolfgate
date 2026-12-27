@@ -33,16 +33,17 @@
   - type: MobCapabilities
     skills:
       Cooking: 2
-  - type: WGCrewChef
-    menu:
-    - recipe: RecipePlainBurger
-      stock: 2
-    - recipe: RecipeHotdog
-      stock: 2
-    - recipe: RecipeButteredToast
-      stock: 2
-    - recipe: RecipeLoadedBakedPotato
-      stock: 2
+  # Off for numob crews.
+  # - type: WGCrewChef
+  #   menu:
+  #   - recipe: RecipePlainBurger
+  #     stock: 2
+  #   - recipe: RecipeHotdog
+  #     stock: 2
+  #   - recipe: RecipeButteredToast
+  #     stock: 2
+  #   - recipe: RecipeLoadedBakedPotato
+  #     stock: 2
 
 # A galley's pantry: a freezer the chef cooks from, slowly restocked with his menu's ingredients while he works.
 - type: entity

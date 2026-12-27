@@ -165,13 +165,16 @@ public sealed partial class NPCSteeringSystem
         // Grab the target position, either the next path node or our end goal..
         var targetCoordinates = steering.DirectMove ? steering.Coordinates : GetTargetCoordinates(steering);
 
+        // WOLFGATE(Numob): a path over floor that changed since, such as by a door opening, is replaced on the way
+        var wgStale = !directMove && MobDropsStaleNodes(uid, steering, ref targetCoordinates);
+
         if (!targetCoordinates.IsValid(EntityManager))
         {
             steering.Status = SteeringStatus.NoPath;
             return false;
         }
 
-        var needsPath = false;
+        var needsPath = wgStale; // WOLFGATE(Numob)
 
         // If the next node is invalid then get new ones
         if (!targetCoordinates.IsValid(EntityManager))
@@ -294,6 +297,7 @@ public sealed partial class NPCSteeringSystem
                 // Alright just adjust slightly and grab the next node so we don't stop moving for a tick.
                 // TODO: If it's the last node just grab the target instead.
                 targetCoordinates = GetTargetCoordinates(steering);
+                needsPath |= MobDropsStaleNodes(uid, steering, ref targetCoordinates); // WOLFGATE(Numob)
 
                 if (!targetCoordinates.IsValid(EntityManager))
                 {

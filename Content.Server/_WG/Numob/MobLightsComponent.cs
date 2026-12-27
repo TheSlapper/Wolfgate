@@ -1,8 +1,8 @@
 namespace Content.Server._WG.Numob;
 
 /// <summary>
-/// Lets a mob switch the lights it wears or holds as a player would: off while it lurks, on while it searches in the
-/// dark.
+/// Lets a mob switch the lights it wears or holds as a player would: off while it lurks, on where it is dark, off
+/// again where it is light.
 /// </summary>
 [RegisterComponent]
 public sealed partial class MobLightsComponent : Component
@@ -11,9 +11,13 @@ public sealed partial class MobLightsComponent : Component
     [DataField]
     public float CheckInterval = 2f;
 
-    /// <summary>Seconds after losing its hostile that the mob still counts as searching for it.</summary>
+    /// <summary>Seconds a mob must have stood in good light before it switches its own off.</summary>
     [DataField]
-    public float LostLight = 20f;
+    public float LitOff = 10f;
+
+    /// <summary>Since when the mob has stood in good light with its own on.</summary>
+    [ViewVariables]
+    public TimeSpan? LitSince;
 
     [ViewVariables]
     public TimeSpan NextCheck;

@@ -36,6 +36,9 @@ public abstract class PathRequest
     public readonly int CollisionLayer;
     public readonly int CollisionMask;
 
+    // WOLFGATE(Numob): the requester's melee damage per second, so smashing costs what it takes this mob (0: upstream)
+    public float WgSmashRate;
+
     #endregion
 
     public PathRequest(EntityCoordinates start, PathFlags flags, int layer, int mask, CancellationToken cancelToken)

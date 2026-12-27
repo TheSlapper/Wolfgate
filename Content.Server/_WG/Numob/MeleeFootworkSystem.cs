@@ -30,6 +30,9 @@ public sealed partial class MeleeFootworkSystem : EntitySystem
     private const float RadiusPull = 2f;
     private static readonly TimeSpan FlankGap = TimeSpan.FromSeconds(0.25);
 
+    /// <summary>How far past its face range a held face lets go, in tiles.</summary>
+    private const float FaceReleaseSlack = 0.5f;
+
     private readonly HashSet<Entity<NPCMeleeCombatComponent>> _attackers = new();
 
     /// <summary>Mobs whose footwork ended with their facing held, and when the hold comes off.</summary>
@@ -94,7 +97,10 @@ public sealed partial class MeleeFootworkSystem : EntitySystem
     private void Face(Entity<ActiveMeleeFootworkComponent> ent, MobMeleeFootworkComponent config, Vector2 toTarget,
         float distance)
     {
-        var hold = config.FaceTarget && distance <= config.FaceRange;
+        // A held face lets go a little farther out than it takes hold, so a target kiting at the range doesn't add and
+        // remove the networked component every tick.
+        var range = ent.Comp.HeldFacing ? config.FaceRange + FaceReleaseSlack : config.FaceRange;
+        var hold = config.FaceTarget && distance <= range;
         if (hold != ent.Comp.HeldFacing)
         {
             // The hold left on by its last footwork is taken over as it is.

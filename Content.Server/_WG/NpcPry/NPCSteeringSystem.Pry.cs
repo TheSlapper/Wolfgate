@@ -83,6 +83,9 @@ public sealed partial class NPCSteeringSystem
             if (met.Carried && _wgItems.TryTake(uid, tool))
             {
                 _pryingSystem.TryPry(door, uid, out id, tool);
+                // The tool works on it, so a try cut short by a fight is no reason to give up on the door.
+                if (id != null)
+                    Comp<WGNpcPryMemoryComponent>(uid).Attempts--;
                 return true;
             }
         }

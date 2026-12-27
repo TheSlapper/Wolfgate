@@ -109,6 +109,10 @@ public sealed partial class MobWant
     [DataField]
     public EntityWhitelist? Whitelist;
 
+    /// <summary>Items it leaves out all the same.</summary>
+    [DataField]
+    public EntityWhitelist? Blacklist;
+
     /// <summary>Spawn tables whose items this entry also covers, such as the salvage treasure tables.</summary>
     [DataField]
     public List<ProtoId<EntityTablePrototype>> Tables = new();

@@ -99,6 +99,7 @@
   id: MercenaryBosses
   desc: Mercenary captains. They fight like their soldiers and lead the squad.
   priority: 101
+  motives: [ WGMotiveGuard ]
   parents:
   - MobMercenaryCaptain
   convert: true
@@ -141,6 +142,7 @@
   id: MercenaryMedics
   desc: Mercenary paramedics. They fight like their soldiers, carry a defibrillator and go to a downed ally first.
   priority: 51
+  motives: [ WGMotiveGuard ]
   parents:
   - MobMercenarySpecialistMedic
   convert: true
@@ -162,6 +164,7 @@
   id: SyndicateMedics
   desc: Syndicate naval medics. They fight like their crew, carry a defibrillator and go to a downed ally first.
   priority: 51
+  motives: [ WGMotiveGuard ]
   parents:
   - MobSyndicateNavalMedicA
   - MobSyndicateNavalMedicB
@@ -291,6 +294,7 @@
   id: Mercenaries
   desc: Drilled soldiers who use cover, take turns shooting, flank and carry real guns.
   priority: 50
+  motives: [ WGMotiveGuard ]
   factions:
   - MercenariesExpeditionNF
   convert: true
@@ -332,6 +336,7 @@
   id: Syndicate
   desc: Naval crew who hold cover, shoot in turns and carry real guns.
   priority: 50
+  motives: [ WGMotiveGuard ]
   factions:
   - SyndicateNF
   convert: true
@@ -350,6 +355,7 @@
   id: Pirates
   desc: PDV guardsmen who hold cover and shoot in turns with a real C-20r.
   priority: 51
+  motives: [ WGMotiveRaider ]
   parents:
   - MobPDVBase
   convert: true
@@ -368,6 +374,7 @@
   id: Marines
   desc: TSFMC marines who hold cover and shoot in turns with a real Lecter.
   priority: 52
+  motives: [ WGMotiveGuard ]
   parents:
   - MobTSFMCBase
   convert: true
@@ -387,6 +394,7 @@
   id: Punks
   desc: Street gangers who push hard in numbers, run when a couple of them drop and come back.
   priority: 50
+  motives: [ WGMotiveRaider ]
   factions:
   - StreetGangNF
   convert: true
@@ -588,6 +596,7 @@
   id: Outlaws
   desc: Armed humans whose faction has no family of its own, bold in numbers and quick to run.
   priority: 46
+  motives: [ WGMotiveRaider ]
   parents:
   - MobHumanoidHostileBase
   convert: true

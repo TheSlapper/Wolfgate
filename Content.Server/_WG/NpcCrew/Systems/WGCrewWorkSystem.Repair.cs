@@ -8,16 +8,20 @@ using Content.Shared.Clothing;
 using Content.Shared.Inventory;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Movement.Components;
+using Content.Shared.Physics;
 using Content.Shared.Storage;
 using Content.Shared.Whitelist;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Physics.Components;
 using Robust.Shared.Prototypes;
 
 namespace Content.Server._WG.NpcCrew.Systems;
 
 public sealed partial class WGCrewWorkSystem
 {
+    [Dependency] private WGPilotDutySystem _pilots = default!;
+
     [Dependency] private SharedMapSystem _maps = default!;
     [Dependency] private IPrototypeManager _prototypes = default!;
     [Dependency] private EntityWhitelistSystem _whitelist = default!;
@@ -61,16 +65,110 @@ public sealed partial class WGCrewWorkSystem
 
     private static readonly Vector2i[] OutsideSides = { new(1, 0), new(-1, 0), new(0, 1), new(0, -1) };
 
-    /// <summary>
-    /// The way to a break no path aboard reaches: out through the hull airlock nearest it to the open tile beside it.
-    /// Only for a hand with a jetpack who fights nobody, and not again soon where it failed.
-    /// </summary>
+    /// <summary>Ship speed, in m/s, above which nobody goes out on the hull: a ship under way leaves them behind.</summary>
+    private const float UnderWaySpeed = 2f;
+
+    /// <summary>Whether the spot on the grid has no floor left.</summary>
+    private bool Floorless(EntityUid grid, EntityCoordinates at)
+    {
+        return TryComp<MapGridComponent>(grid, out var map)
+               && (!_maps.TryGetTileRef(grid, map, _maps.TileIndicesFor(grid, map, at), out var tile) || tile.Tile.IsEmpty);
+    }
+
+    /// <summary>Whether the ship is moving too fast for a hand to work outside it.</summary>
+    private bool UnderWay(EntityUid grid)
+    {
+        return TryComp<PhysicsComponent>(grid, out var body) && body.LinearVelocity.Length() > UnderWaySpeed;
+    }
+
+    private static readonly Vector2i[] AroundTiles =
+    {
+        new(0, 0), new(1, 0), new(-1, 0), new(0, 1), new(0, -1), new(1, 1), new(1, -1), new(-1, 1), new(-1, -1),
+    };
+
+    /// <summary><see cref="StandAboard"/> per break, read once per <see cref="Advance"/> for all its workers.</summary>
+    private readonly Dictionary<EntityCoordinates, bool> _standAboard = new();
+
+    /// <summary>Whether a hand can stand on deck within reach of the break.</summary>
+    private bool StandAboard(EntityUid grid, EntityCoordinates hole)
+    {
+        if (!_standAboard.TryGetValue(hole, out var stand))
+            _standAboard[hole] = stand = ReadStandAboard(grid, hole);
+        return stand;
+    }
+
+    private bool ReadStandAboard(EntityUid grid, EntityCoordinates hole)
+    {
+        if (!TryComp<MapGridComponent>(grid, out var map))
+            return false;
+
+        var tile = _maps.TileIndicesFor(grid, map, hole);
+        foreach (var offset in AroundTiles)
+        {
+            var at = tile + offset;
+            if (_maps.TryGetTileRef(grid, map, at, out var tileRef) && !tileRef.Tile.IsEmpty
+                && !_turf.IsTileBlocked(grid, at, CollisionGroup.MobMask, map))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether the hand can walk aboard to a tile in reach of the break. True while the rooms are unread.</summary>
+    private bool WalkableAboard(EntityUid mob, EntityUid grid, EntityCoordinates hole)
+    {
+        if (Transform(mob).GridUid != grid || !TryComp<MapGridComponent>(grid, out var map))
+            return true;
+
+        var from = _maps.TileIndicesFor(grid, map, Transform(mob).Coordinates);
+        if (_rooms.DoorsBetween(grid, from, from) == null)
+            return true;
+
+        var tile = _maps.TileIndicesFor(grid, map, hole);
+        foreach (var offset in StandingTiles)
+        {
+            if (_rooms.DoorsBetween(grid, from, tile + offset) is { } doors && doors != int.MaxValue)
+                return true;
+        }
+
+        return false;
+    }
+
+    private readonly List<EntityCoordinates> _reopen = new();
+
+    /// <summary>After a rebuild, tries again the breaks beside it that were out of reach.</summary>
+    private void ReopenAround(EntityCoordinates rebuilt)
+    {
+        _reopen.Clear();
+        foreach (var at in _noPathAt.Keys)
+        {
+            if (at.EntityId == rebuilt.EntityId && (at.Position - rebuilt.Position).LengthSquared() <= Reach * Reach)
+                _reopen.Add(at);
+        }
+
+        foreach (var at in _reopen)
+            _noPathAt.Remove(at);
+    }
+
+    /// <summary>Seconds of jetpack gas a hand needs to go outside, and at which it comes back in.</summary>
+    private const float OutsideThrust = 120f;
+    private const float ReturnThrust = 60f;
+
+    /// <summary>Whether a hand can't go outside now: a fight, no way to move in space, too little gas for it, or a ship under way.</summary>
+    private bool CantGoOutside(EntityUid mob, EntityUid grid, bool fighting)
+    {
+        return fighting || UnderWay(grid) || _pilots.Travels(grid) || !_numob.CanMoveInSpace(mob)
+               || _mobGear.ThrustLeft(mob) < OutsideThrust;
+    }
+
+    /// <summary>The way to a break no path aboard reaches: out through the hull airlock nearest it.</summary>
     private bool OutsideRoute(EntityUid mob, EntityUid grid, EntityCoordinates hole, out EntityCoordinates stand,
         out EntityCoordinates door, out EntityCoordinates beyond)
     {
         stand = door = beyond = default;
         if (_outsideFailed.TryGetValue(hole, out var until) && _timing.CurTime < until || !HasJetpack(mob)
-            || Engaging(mob) || !TryComp<MapGridComponent>(grid, out var map))
+            || _mobGear.ThrustLeft(mob) < OutsideThrust || Engaging(mob) || UnderWay(grid) || _pilots.Travels(grid)
+            || !TryComp<MapGridComponent>(grid, out var map))
             return false;
 
         var tile = _maps.TileIndicesFor(grid, map, hole);

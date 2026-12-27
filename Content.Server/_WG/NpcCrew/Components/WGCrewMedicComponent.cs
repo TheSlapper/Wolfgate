@@ -25,6 +25,9 @@ public sealed class WGCrewPatientCare
     /// <summary>When the next shock may be given.</summary>
     public TimeSpan NextShock;
 
+    /// <summary>When a medic last weighed whether the patient is past help.</summary>
+    public TimeSpan LastCared;
+
     /// <summary>When the next stimulant dose may be given.</summary>
     public TimeSpan NextStimulant;
 
@@ -63,6 +66,9 @@ public enum WGCrewMedicRank : byte
     /// <summary>Works the beds in Medical: the serious cases a paramedic brings in, without its limits. It runs the
     /// autodoc for anyone who needs surgery and clones the dead on the ship's genetic records.</summary>
     Surgeon,
+
+    /// <summary>A crewman with no medic role, called when no medic is free. Carries patients to a bed and gives CPR.</summary>
+    Hand,
 }
 
 /// <summary>One thing an NPC medic does for a patient, each its own do-after.</summary>
@@ -274,6 +280,10 @@ public sealed partial class WGCrewMedicComponent : Component
     /// <summary>Tries at taking hold of the patient it is taking somewhere, when the pull doesn't take.</summary>
     [ViewVariables]
     public int PullTries;
+
+    /// <summary>Steps in a row that found the patient out of its reach though its walk had arrived.</summary>
+    [ViewVariables]
+    public int OutOfReach;
 
     /// <summary>The treatment under way.</summary>
     [ViewVariables]

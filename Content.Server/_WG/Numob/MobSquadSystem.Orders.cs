@@ -62,6 +62,12 @@ public sealed partial class MobSquadSystem
             return false;
 
         squad.NextAdvanceCheck = now + squad.OrderInterval;
+        if (_tactics.HoldsCover(uid))
+        {
+            _ai.Log(uid, MobDecisionKind.AdvanceRefused, null, -2f);
+            return false;
+        }
+
         if (!AdvanceAllowed(uid))
         {
             _ai.Log(uid, MobDecisionKind.AdvanceRefused, null, -1f);

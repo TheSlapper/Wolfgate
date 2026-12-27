@@ -2,13 +2,14 @@
   id: Crew
   desc: NPC crew. Numob senses, aim, tactics and commands on the crew's own tree and rules of engagement.
   priority: 200
+  motives: [ WGMotiveCrew ]
   whitelist:
     components:
     - WGCrew
   root: WGCrewCompound
   # The crew fight only through numob's combat, so they keep it with the cvar off.
   always: true
-  expectedJobs: [ MobEva, Medic, Rescue, Work, CrewFire, Grab, Chef, Bartender ]
+  expectedJobs: [ MobEva, Medic, Rescue, Work, Wreck, CrewFire, Grab, Chef, Bartender ]
   # NpcCrew spawns and owns its crews; the numob demo leaves them be.
   demoKeep: true
   # Radio: numob's reports run the crew's intercom; WGCrewCommsSystem gates them on a working headset.
@@ -22,6 +23,7 @@
   - Radio
   - Eva
   - DragsAllies
+  - SearchesWrecks
   - IdleLife
   - Patrols
 
@@ -32,6 +34,7 @@
   id: CrewBody
   layer: Body
   components:
+  - type: MobLights
   - type: MobSenses
     guardTime: 90
     # The crew's hold on an attacker they downed is lifted by their own rules (a rally), not by his getting up.

@@ -39,21 +39,22 @@
   - type: MobCapabilities
     skills:
       Bartending: 2
-  - type: WGCrewBartender
-    menu:
-    - WGDrinkBeer
-    - WGDrinkAle
-    - WGDrinkWine
-    - WGDrinkWhiskey
-    - WGDrinkGinTonic
-    - WGDrinkWhiskeyCola
-    - WGDrinkCubaLibre
-    - WGDrinkTequilaSunrise
-    - WGDrinkBlackRussian
-    - WGDrinkCola
-  # Hears orders said at the bar.
-  - type: ActiveListener
-    range: 6
+  # Off for numob crews.
+  # - type: WGCrewBartender
+  #   menu:
+  #   - WGDrinkBeer
+  #   - WGDrinkAle
+  #   - WGDrinkWine
+  #   - WGDrinkWhiskey
+  #   - WGDrinkGinTonic
+  #   - WGDrinkWhiskeyCola
+  #   - WGDrinkCubaLibre
+  #   - WGDrinkTequilaSunrise
+  #   - WGDrinkBlackRussian
+  #   - WGDrinkCola
+  # # Hears orders said at the bar.
+  # - type: ActiveListener
+  #   range: 6
 
 # The menu. A mix is poured as its ingredients and reacts in the glass; each comes from the booze and soda dispensers'
 # stock bottles (BoozeDispenserInventory, SodaDispenserInventory).

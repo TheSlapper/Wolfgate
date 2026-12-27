@@ -123,6 +123,8 @@
       above: 0.2
     - !type:MobMayTreatPrecondition
       calm: true
+    - !type:MobWantsPrecondition
+      act: Medicate
     tasks:
     # A walk to a vendor that fails at once is not planned again every second.
     - !type:HTNPrimitiveTask
@@ -147,6 +149,8 @@
   - preconditions:
     - !type:ThirstyPrecondition
       minThirstState: Thirsty
+    - !type:MobWantsPrecondition
+      act: Drink
     tasks:
     # A walk to a vendor that fails at once is not planned again every second.
     - !type:HTNPrimitiveTask
@@ -162,6 +166,8 @@
   - preconditions:
     - !type:HungryPrecondition
       minHungerState: Peckish
+    - !type:MobWantsPrecondition
+      act: Eat
     tasks:
     # A walk to a vendor that fails at once is not planned again every second.
     - !type:HTNPrimitiveTask
@@ -179,6 +185,8 @@
     - !type:MobOffDutyPrecondition
     - !type:MobChancePrecondition
       chance: 0.35
+    - !type:MobWantsPrecondition
+      act: Eat
     tasks:
     # A walk to a vendor that fails at once is not planned again every second.
     - !type:HTNPrimitiveTask
@@ -201,6 +209,8 @@
     - !type:MobOffDutyPrecondition
     - !type:MobChancePrecondition
       chance: 0.54
+    - !type:MobWantsPrecondition
+      act: Drink
     tasks:
     # A walk to a vendor that fails at once is not planned again every second.
     - !type:HTNPrimitiveTask

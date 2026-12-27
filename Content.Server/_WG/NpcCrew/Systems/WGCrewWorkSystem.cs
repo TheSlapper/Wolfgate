@@ -17,8 +17,10 @@ using Content.Shared.Interaction;
 using Content.Shared.Maps;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Mobs.Components;
+using Content.Shared._Mono.FireControl;
 using Content.Shared._Mono.ShipRepair.Components;
 using Content.Shared.Physics;
+using Content.Shared.Power;
 using Content.Shared.Repairable;
 using Content.Shared.Shuttles.Components;
 using Content.Shared.Stacks;
@@ -60,7 +62,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
     private float LegRange(EntityUid mob, Job job)
     {
         if (job.Returning)
-            return Reach;
+            return job.Deliver is { } machine && !TerminatingOrDeleted(machine) ? MathF.Min(Reach, _items.PointRange(machine)) : Reach;
 
         // A rebuild is done from straight in front of the hole: from an angle the ray to its centre clips the next wall.
         if (job.SrdCoordinates != null)
@@ -114,6 +116,16 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
             return;
         }
 
+        if (job.SrdCoordinates is { } hole && _mobGear.StoppedForAir(mob) && !_mobEva.CanPrepare(mob))
+        {
+            if (_suitHoles.Count > 256)
+                _suitHoles.Clear();
+            _suitHoles[hole] = _timing.CurTime + SuitHoleTime;
+            _numob.TraceNote(mob, "work", $"{job.Kind} job left for a suited hand: bad air on the way, {_mobEva.ReadyDetail(mob)}");
+            Fail(job, false);
+            return;
+        }
+
         // A newly spawned wall can precede its navigation mesh. Allow short retries.
         job.FirstFailedMove ??= _timing.CurTime;
         if (_timing.CurTime - job.FirstFailedMove.Value >= FailedMoveGrace)
@@ -130,6 +142,11 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
 
     /// <summary>How long the whole crew leaves a break nobody found a way to.</summary>
     private static readonly TimeSpan NoPathSkip = TimeSpan.FromMinutes(5);
+
+    /// <summary>Breaks behind air a hand can't breathe, and until when only a hand ready for vacuum takes them.</summary>
+    private readonly Dictionary<EntityCoordinates, TimeSpan> _suitHoles = new();
+
+    private static readonly TimeSpan SuitHoleTime = TimeSpan.FromSeconds(60);
 
     /// <summary>Breaks nobody found a way to, and until when the crew leaves them.</summary>
     private readonly Dictionary<EntityCoordinates, TimeSpan> _noPathAt = new();
@@ -152,11 +169,20 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
     /// <summary>The longest the board waits before it tries a blocked repair again.</summary>
     private static readonly TimeSpan RepairBlockedMax = TimeSpan.FromMinutes(4);
 
+    /// <summary>Whether the last <see cref="Advance"/> held breaks back for a fight: waiting on it is not blocked work.</summary>
+    private bool _heldForFight;
+
     /// <summary>Rebuild steps in a row not in reach of the break before it is given up as blocked.</summary>
     private const int NotReadyLimit = 5;
 
     /// <summary>A rebuild stuck at its last step this long is given up, and the spot skipped by the crew.</summary>
     private static readonly TimeSpan RebuildStall = TimeSpan.FromSeconds(25);
+
+    /// <summary>How long a hand may hold a rebuild without using its SRD on the break.</summary>
+    private static readonly TimeSpan RebuildReachTime = TimeSpan.FromSeconds(90);
+
+    /// <summary>How soon after its last SRD use a hand still counts as trying the rebuild.</summary>
+    private static readonly TimeSpan RebuildTrying = TimeSpan.FromSeconds(3);
 
     /// <summary>Damaged things nobody found a way to, and until when the crew leaves them.</summary>
     private readonly Dictionary<EntityUid, TimeSpan> _noPathTo = new();
@@ -203,6 +229,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
     [Dependency] private MobInventorySystem _mobInventory = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private MobEvaSystem _mobEva = default!;
+    [Dependency] private MobEvaGearSystem _mobGear = default!;
     [Dependency] private WGCrewEvaSystem _crewEva = default!;
     [Dependency] private NumobSystem _numob = default!;
     [Dependency] private MobNeedSystem _needs = default!;
@@ -219,13 +246,19 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private WGDockIndexSystem _dockIndex = default!;
     [Dependency] private MobNavigationSystem _navigation = default!;
+    [Dependency] private MobRoomsSystem _rooms = default!;
     [Dependency] private MobJobSystem _mobJobs = default!;
     [Dependency] private MobErrandSystem _errands = default!;
     [Dependency] private MobCapabilitiesSystem _capabilities = default!;
     [Dependency] private WGCrewTaskBoardSystem _board = default!;
+    [Dependency] private WGCrewMedicSystem _medic = default!;
+    [Dependency] private MobAidSystem _aid = default!;
     private readonly Dictionary<EntityUid, Job> _jobs = new();
     private readonly Dictionary<(EntityUid Grid, string Group), Skipped> _skipped = new();
     private readonly List<EntityUid> _workers = new();
+
+    /// <summary>Repair hands busy with a patient, asked after the free ones and only for vital work.</summary>
+    private readonly List<EntityUid> _tendingHands = new();
     private readonly List<EntityUid> _noEva = new();
     private readonly List<(EntityUid Item, EntityUid Place)> _lootCandidates = new();
     private float _timer;
@@ -264,13 +297,24 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
         SubscribeLocalEvent<WGCrewComponent, PlayerAttachedEvent>((Entity<WGCrewComponent> ent, ref PlayerAttachedEvent _) => CancelWorker(ent));
         SubscribeLocalEvent<WGCrewComponent, MobTraitsRemovedEvent>((Entity<WGCrewComponent> ent, ref MobTraitsRemovedEvent _) => CancelWorker(ent));
         SubscribeLocalEvent<WGCrewComponent, MobStandDownEvent>((Entity<WGCrewComponent> ent, ref MobStandDownEvent _) => CancelWorker(ent));
+        SubscribeLocalEvent<WGCrewComponent, MobAidBusyEvent>((Entity<WGCrewComponent> ent, ref MobAidBusyEvent args) =>
+            args.Busy |= OnRepair(ent) || !_board.MayCare(ent));
+        // A repair round the hull by open space is a reason to go outside (MobMotiveSystem.MayGoOutside), and so is a
+        // rebuild of a floor gone from a wrecked hull, whose way in crosses the bare tiles, while the ship holds still
+        // and its crew isn't fighting.
+        SubscribeLocalEvent<WGCrewComponent, MobOutsideReasonEvent>((Entity<WGCrewComponent> ent, ref MobOutsideReasonEvent args) =>
+            args.Needed |= _jobs.TryGetValue(ent, out var job)
+                           && (job.Outside != null || job.SrdCoordinates is { } at && !UnderWay(job.Grid)
+                               && Floorless(job.Grid, at) && !Fighting(job.Grid, job.Group)));
         SubscribeLocalEvent<Content.Shared.GameTicking.RoundRestartCleanupEvent>(_ =>
         {
             _jobs.Clear();
+            _rebuilding.Clear();
             _skipped.Clear();
             _noPathAt.Clear();
             _outsideFailed.Clear();
             _noPathTo.Clear();
+            _suitHoles.Clear();
             _repairBlocked.Clear();
             _repairBlocks.Clear();
             _looted.Clear();
@@ -319,11 +363,10 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
                && !(_repairBlocked.TryGetValue(grid, out var until) && _timing.CurTime < until);
     }
 
-    /// <summary>Whether a crewman of this ship repairs at all: able to, on the ship and on no other duty.</summary>
+    /// <summary>Whether a crewman of this ship repairs at all: on the ship and on no other duty. Any crewman can.</summary>
     public bool CouldRepair(EntityUid mob, EntityUid grid)
     {
         return TryComp<WGCrewComponent>(mob, out var crew)
-               && (_capabilities.Has(mob, WorkSkill) || _capabilities.Has(mob, RepairSkill))
                && crew.Duty is not (WGCrewDuties.Pilot or WGCrewDuties.Gunnery) && Transform(mob).GridUid == grid
                && (crew.Post?.EntityId ?? grid) == grid && HasSrd(mob, grid);
     }
@@ -339,6 +382,24 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
     {
         return !_jobs.ContainsKey(mob) && !Engaging(mob) && !_mobJobs.Unsettled(mob);
     }
+
+    /// <summary>Hands the crewman's patient back to the others, for a vital rebuild nobody free could take.</summary>
+    private void LeavePatient(EntityUid mob)
+    {
+        if (TryComp<WGCrewMedicComponent>(mob, out var medic) && medic.Patient != null)
+            _medic.Release((mob, medic));
+        _aid.LetGo(mob);
+        _numob.TraceNote(mob, "work", "leaves its patient for a vital rebuild");
+    }
+
+    /// <summary>Whether the work is the crewman's by its role, so it is asked before the others.</summary>
+    private bool Prefers(EntityUid uid, WGCrewObjectiveKind kind)
+    {
+        return _capabilities.Has(uid, WorkSkill) || kind == WGCrewObjectiveKind.Repair && _capabilities.Has(uid, RepairSkill);
+    }
+
+    /// <summary>Whether mending is the crewman's own trade.</summary>
+    public bool PrefersRepair(EntityUid mob) => Prefers(mob, WGCrewObjectiveKind.Repair);
 
     /// <summary>Workers collecting cargo remain listed with their ship while visiting the supply grid.</summary>
     public EntityUid? HomeGrid(EntityUid worker)
@@ -407,6 +468,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
     public string Advance(EntityUid grid, string group, WGCrewObjectiveKind kind, EntityUid source)
     {
         ForgetScans();
+        _heldForFight = false;
         var working = 0;
         foreach (var (worker, job) in _jobs.ToArray())
         {
@@ -433,10 +495,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
         var crewQuery = EntityQueryEnumerator<WGCrewComponent, TransformComponent>();
         while (crewQuery.MoveNext(out var uid, out var crew, out var xform))
         {
-            // Roles grant these (roles.yml): deckhands haul and repair, engineers repair beside them.
-            var worksHere = _capabilities.Has(uid, WorkSkill)
-                            || kind == WGCrewObjectiveKind.Repair && _capabilities.Has(uid, RepairSkill);
-            if (crew.Group != group || !worksHere || !_board.Fit(uid) || HasComp<ActorComponent>(uid))
+            if (crew.Group != group || !_board.Fit(uid) || HasComp<ActorComponent>(uid))
                 continue;
             if (kind == WGCrewObjectiveKind.Repair && !_board.MayTake(uid, WGCrewTask.Repair))
                 continue;
@@ -453,12 +512,29 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
                          && _planner.Reachable(grid, xform.Coordinates);
             var engaged = kind == WGCrewObjectiveKind.Repair ? Engaging(uid) : _weapons.HasLiveThreat(uid);
             var unsettled = _mobJobs.Unsettled(uid);
-            if (aboard && onDuty && !engaged && !unsettled)
+            // One seeing to a patient finishes that first: the work goes to the hands that are free. A vital rebuild no
+            // free hand takes comes before the patient, as a ship without power or helm is lost with everyone aboard.
+            var tending = CompOrNull<WGCrewMedicComponent>(uid)?.Patient != null
+                          || CompOrNull<MobAidComponent>(uid)?.Patient != null;
+            if (aboard && onDuty && !engaged && !unsettled && !tending)
                 _workers.Add(uid);
+            else if (aboard && onDuty && !engaged && !unsettled && kind == WGCrewObjectiveKind.Repair)
+                _tendingHands.Add(uid);
             else if (_numob.Tracing && kind == WGCrewObjectiveKind.Repair)
                 _numob.TraceNote(uid, "work", $"not a repair hand: aboard {aboard}, duty {crew.Duty}, engaged {engaged}, "
-                    + $"unsettled {unsettled}");
+                    + $"unsettled {unsettled}, tending {tending}");
         }
+        var front = 0;
+        for (var i = 0; i < _workers.Count; i++)
+        {
+            if (!Prefers(_workers[i], kind))
+                continue;
+            (_workers[front], _workers[i]) = (_workers[i], _workers[front]);
+            front++;
+        }
+        var idle = _workers.Count;
+        _workers.AddRange(_tendingHands);
+        _tendingHands.Clear();
         if (_workers.Count == 0)
         {
             if (working > 0)
@@ -478,11 +554,13 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
         if (kind == WGCrewObjectiveKind.Repair && _repairBlocked.TryGetValue(grid, out var blockedUntil)
             && _timing.CurTime < blockedUntil)
             return "work-blocked";
-        foreach (var worker in _workers)
+        for (var i = 0; i < _workers.Count; i++)
         {
+            var worker = _workers[i];
+            var tends = i >= idle;
             // Asked only: the tank is connected once a job that needs it starts (GoalStarted, Validate).
             var ready = kind == WGCrewObjectiveKind.Loot || _mobEva.CanPrepare(worker);
-            var result = TryAssignWork(worker, grid, group, kind, source, raid, ready);
+            var result = TryAssignWork(worker, grid, group, kind, source, raid, ready, tends);
             if (_numob.Tracing)
                 _numob.TraceNote(worker, "work", $"try {kind}: {result}, srd {(Srd(worker, false) is { } own ? GetNetEntity(own).Id.ToString() : "none")}, ready {ready}"
                     + (kind == WGCrewObjectiveKind.Repair && Srd(worker, false) == null ? $", {SrdDetail(worker, grid)}" : ""));
@@ -490,6 +568,8 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
             {
                 if (kind == WGCrewObjectiveKind.Repair)
                     _repairBlocks.Remove(grid);
+                if (tends)
+                    LeavePatient(worker);
                 return result;
             }
 
@@ -502,7 +582,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
         if (working > 0)
             return "working";
         // Every break left is skipped: the board stops keeping hands for repair a while.
-        if (kind == WGCrewObjectiveKind.Repair && pending == "work-blocked")
+        if (kind == WGCrewObjectiveKind.Repair && pending == "work-blocked" && !_heldForFight)
         {
             var blocks = _repairBlocks[grid] = Math.Min(_repairBlocks.GetValueOrDefault(grid) + 1, 8);
             var wait = RepairBlockedTime * Math.Pow(2, blocks - 1);
@@ -550,6 +630,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
         _scannedGrid = grid;
         _scanned.Clear();
         _scanned.AddRange(Missing(grid));
+        VitalBreaks(grid);
         if (_scanned.Count < 2)
             return _scanned;
 
@@ -561,7 +642,6 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
                 _stations.Add(xform.LocalPosition);
         }
 
-        VitalBreaks(grid);
         for (var i = 0; i < _scanned.Count; i++)
         {
             var at = _scanned[i].At;
@@ -592,21 +672,20 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
         _scanned.Clear();
         _hurtOnGrid = null;
         _hurtOn.Clear();
+        _standAboard.Clear();
     }
 
     private readonly List<ShipBreak> _scanned = new();
     private EntityUid? _scannedGrid;
 
-    /// <summary>
-    /// The tiles of the ship's missing vital machines into <see cref="_vital"/>: those that make, store or carry power
-    /// (a power supplier or network battery: generators, AME controllers, turbines, SMES, substations, APCs) and
-    /// shuttle consoles. The floor under one counts too, as the machine is rebuilt on it.
-    /// </summary>
+    /// <summary>The tiles of the ship's missing vital machines into <see cref="_vital"/>, and the floor under each.</summary>
     private void VitalBreaks(EntityUid grid)
     {
         _vital.Clear();
         if (!TryComp<ShipRepairDataComponent>(grid, out var data))
             return;
+
+        var dark = PowerOutFor(grid) > TimeSpan.Zero;
 
         foreach (var chunk in data.Chunks.Values)
         {
@@ -618,12 +697,25 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
                 if (!_prototypes.TryIndex(data.EntityPalette[spec.ProtoIndex], out var prototype)
                     || !prototype.TryComp<PowerSupplierComponent>(out _, Factory)
                     && !prototype.TryComp<PowerNetworkBatteryComponent>(out _, Factory)
-                    && !prototype.TryComp<ShuttleConsoleComponent>(out _, Factory))
+                    && !prototype.TryComp<ShuttleConsoleComponent>(out _, Factory)
+                    && !prototype.TryComp<FireControlConsoleComponent>(out _, Factory)
+                    && !prototype.TryComp<ThrusterComponent>(out _, Factory)
+                    && !(prototype.TryComp<CableComponent>(out var cable, Factory) && (dark || cable.CableType != CableType.Apc)))
                     continue;
 
                 _vital.Add(new Vector2i((int) MathF.Floor(spec.LocalPosition.X), (int) MathF.Floor(spec.LocalPosition.Y)));
             }
         }
+    }
+
+    /// <summary>Whether a standing machine is one <see cref="VitalBreaks"/> counts as vital when it is lost.</summary>
+    private bool VitalMachine(EntityUid uid)
+    {
+        return HasComp<PowerSupplierComponent>(uid) || HasComp<PowerNetworkBatteryComponent>(uid)
+               || HasComp<ShuttleConsoleComponent>(uid) || HasComp<FireControlConsoleComponent>(uid)
+               || HasComp<ThrusterComponent>(uid)
+               || TryComp<CableComponent>(uid, out var cable)
+               && (cable.CableType != CableType.Apc || Transform(uid).GridUid is { } grid && PowerOutFor(grid) > TimeSpan.Zero);
     }
 
     private bool IsVital(EntityCoordinates at)
@@ -648,7 +740,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
     private readonly List<Vector2> _stations = new();
 
     private string TryAssignWork(EntityUid mob, EntityUid grid, string group, WGCrewObjectiveKind kind,
-        EntityUid source, LootState? raid, bool ready)
+        EntityUid source, LootState? raid, bool ready, bool vitalOnly = false)
     {
         var home = Comp<WGCrewComponent>(mob).Post ?? Transform(mob).Coordinates;
         var skipped = SkippedFor(grid, group, kind);
@@ -657,23 +749,43 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
         {
             // A break in vacuum it can't reach unsuited must not hide one it can mend in good air.
             var noEva = false;
+            // Work left for a hand with no patient: the repair isn't done, and isn't blocked either.
+            var left = false;
             // Its own SRD, else a crewmate's lying loose or on one who fell, fetched on the way.
             var srd = Srd(mob);
             _srdShort = false;
+            var fighting = Fighting(grid, group);
+            var cantGoOut = CantGoOutside(mob, grid, fighting);
             foreach (var at in srd is { } device ? BreaksByStation(grid, device) : [])
             {
                 if (Rebuilding(at))
                     continue;
-                // A break another ship's guns are still hitting waits until they stop.
-                if (skipped.Coordinates.Contains(at) || !_errands.MayRetry(mob, (JobName, at)) || _hazard.UnderFire(at))
+                if (vitalOnly && !IsVital(at))
+                {
+                    left = true;
+                    continue;
+                }
+                if (fighting && !IsVital(at))
+                {
+                    blocked = _heldForFight = true;
+                    continue;
+                }
+                // A break another ship's guns are still hitting waits until they stop, unless the ship can't fight or
+                // fly without it: in a long fight the guns never stop.
+                if (skipped.Coordinates.Contains(at) || !_errands.MayRetry(mob, (JobName, at))
+                    || _hazard.UnderFire(at) && !IsVital(at))
+                {
+                    blocked = true;
+                    continue;
+                }
+                if (cantGoOut && !StandAboard(grid, at) || fighting && !WalkableAboard(mob, grid, at))
                 {
                     blocked = true;
                     continue;
                 }
                 if (_noPathAt.TryGetValue(at, out var noPathUntil) && _timing.CurTime < noPathUntil)
                 {
-                    // No way to it aboard: a suited hand with a jetpack goes round by open space.
-                    if (OutsideRoute(mob, grid, at, out var stand, out var door, out var beyond))
+                    if (!fighting && OutsideRoute(mob, grid, at, out var stand, out var door, out var beyond))
                     {
                         if (!ready)
                         {
@@ -683,6 +795,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
                         return Assign(mob, new Job(grid, group, kind, grid, home, srd, _timing.CurTime)
                             {
                                 SrdCoordinates = at,
+                                Vital = IsVital(at),
                                 Outside = stand,
                                 Exit = door,
                                 ExitOutside = beyond,
@@ -693,12 +806,20 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
                     blocked = true;
                     continue;
                 }
-                if (!ready && !SafeToMend(mob, at))
+                var behindBadAir = SuitHole(at);
+                if (!ready && (behindBadAir || !SafeToMend(mob, at)))
                 {
                     noEva = true;
                     continue;
                 }
-                return Assign(mob, new Job(grid, group, kind, grid, home, srd, _timing.CurTime) { SrdCoordinates = at }) ? "working" : "work-blocked";
+                return Assign(mob, new Job(grid, group, kind, grid, home, srd, _timing.CurTime)
+                    {
+                        SrdCoordinates = at,
+                        Vital = IsVital(at),
+                        SuitUp = behindBadAir,
+                    })
+                    ? "working"
+                    : "work-blocked";
             }
             var noTool = false;
             _toolsFound.Clear();
@@ -708,6 +829,16 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
             {
                 if (!TryComp<RepairableComponent>(target, out var repair) || HasComp<MobStateComponent>(target) || Claimed(target))
                     continue;
+                if (vitalOnly && !VitalMachine(target))
+                {
+                    left = true;
+                    continue;
+                }
+                if (fighting && !VitalMachine(target))
+                {
+                    blocked = _heldForFight = true;
+                    continue;
+                }
                 var xform = Transform(target);
                 if (skipped.Entities.Contains(target) || _mobJobs.Avoids(mob, target)
                     || _noPathTo.TryGetValue(target, out var noPathUntil) && _timing.CurTime < noPathUntil)
@@ -720,6 +851,11 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
                 var depth = _planner.SpaceDepth(grid, xform.Coordinates);
                 if (depth >= mendDepth)
                     continue;
+                if (fighting && !WalkableAboard(mob, grid, xform.Coordinates))
+                {
+                    blocked = true;
+                    continue;
+                }
                 var tool = FindTool(mob, target, repair);
                 if (tool == null)
                 {
@@ -739,7 +875,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
                     ? "working"
                     : "work-blocked";
             // A break the SRD can't pay for yet stays on the books until it recharges.
-            return noEva ? "no-eva" : noTool ? "no-tool" : blocked ? "work-blocked" : _srdShort ? "low-charge" : "complete";
+            return noEva ? "no-eva" : noTool ? "no-tool" : blocked ? "work-blocked" : _srdShort ? "low-charge" : left ? "no-worker" : "complete";
         }
 
         if (TerminatingOrDeleted(source))
@@ -873,7 +1009,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
         {
             _mobJobs.Unreachable(worker, job.Deliver ?? job.Target, failure);
             // As for a break: no way to the target is no way for any hand.
-            if (failure is MobJobFailure.NoPath or MobJobFailure.Blocked && job.Kind == WGCrewObjectiveKind.Repair)
+            if (failure == MobJobFailure.NoPath || failure == MobJobFailure.Blocked && job.Kind == WGCrewObjectiveKind.Repair)
             {
                 if (_noPathTo.Count > 256)
                     _noPathTo.Clear();
@@ -906,6 +1042,8 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
         if (_numob.Tracing)
             _numob.TraceNote(worker, "work", $"{job.Kind} job ends at {StageOf(worker, job)}, failed {job.Failed}");
         _jobs.Remove(worker);
+        if (job.SrdCoordinates is { } at)
+            _rebuilding.Remove(RebuildTile(at));
         _mobJobs.Invalidate(worker);
         _errands.Release(worker, job.Target, job.Id);
         if (job.SrdCoordinates != null && job.Tool is { } srd)
@@ -973,6 +1111,28 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
         return _interaction.InRangeUnobstructed(worker, leg, range: Reach,
             predicate: other => TryComp(other, out TransformComponent? xform) && xform.Anchored
                                 && xform.GridUid == grid && _maps.TileIndicesFor(grid, map, xform.Coordinates) == tile);
+    }
+
+    /// <summary>For the trace: what stands between the worker and the hole, as <see cref="ReachesHole"/> sees it.</summary>
+    private string HoleBlocker(EntityUid worker, EntityCoordinates hole)
+    {
+        if (_transform.GetGrid(hole) is not { } grid || !TryComp<MapGridComponent>(grid, out var map))
+            return "hole off its grid";
+
+        var tile = _maps.TileIndicesFor(grid, map, hole);
+        EntityUid? blocker = null;
+        var reaches = _interaction.InRangeUnobstructed(worker, hole, range: Reach, predicate: other =>
+        {
+            if (TryComp(other, out TransformComponent? xform) && xform.Anchored && xform.GridUid == grid
+                && _maps.TileIndicesFor(grid, map, xform.Coordinates) == tile)
+                return true;
+            blocker ??= other;
+            return false;
+        });
+        var aboard = Transform(worker).GridUid == grid ? "aboard" : "off the hull";
+        return reaches ? $"reaches it, {aboard}"
+            : blocker is { } b ? $"blocked by {ToPrettyString(b)}, {aboard}"
+            : $"out of reach, {aboard}";
     }
 
     /// <summary>Whether a worker at the end of a leg can act there, as <see cref="Ready"/> requires.</summary>
@@ -1052,7 +1212,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
                 if (TerminatingOrDeleted(machine))
                     return false;
 
-                coordinates = Transform(machine).Coordinates;
+                coordinates = _items.PointSpot(machine);
                 return true;
             }
 
@@ -1085,9 +1245,17 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
         return true;
     }
 
+    /// <summary>Whether a hand off internals was stopped by bad air on the way to the break a moment ago.</summary>
+    private bool SuitHole(EntityCoordinates at)
+    {
+        return _suitHoles.TryGetValue(at, out var until) && _timing.CurTime < until;
+    }
+
     /// <summary>Whether the job's leg takes the worker out of breathable air: cargo carried home through good air does not.</summary>
     private bool NeedsEva(EntityUid mob, Job job)
     {
+        if (job.SuitUp)
+            return true;
         if (job.Kind == WGCrewObjectiveKind.Loot || job.Deliver != null || job.Returning && InSafeAir(mob))
             return false;
         if (job.Kind != WGCrewObjectiveKind.Repair || job.Outside != null)
@@ -1139,12 +1307,17 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
                   || job.Tool is { } tool && tool != worker && TerminatingOrDeleted(tool);
         if (done)
         {
+            if (job.SrdCoordinates is { } rebuilt)
+                ReopenAround(rebuilt);
             EndJob(worker, job);
             return false;
         }
 
-        // A rebuild that never takes, as on a tile the SRD won't build on, ends and the crew leaves the spot.
-        if (job.SrdCoordinates is { } stuck && StageOf(worker, job) == WGCrewWorkStage.Rebuild)
+        // A rebuild that never takes, as on a tile the SRD won't build on, ends and the crew leaves the spot. Only time
+        // spent using the SRD on it counts: a hand still on its way, or called off to other work while near it, hasn't
+        // tried it.
+        if (job.SrdCoordinates is { } stuck && StageOf(worker, job) == WGCrewWorkStage.Rebuild && AtBreak(worker, job)
+            && job.LastUse is { } used && _timing.CurTime - used <= RebuildTrying)
         {
             job.RebuildSince ??= _timing.CurTime;
             if (_timing.CurTime - job.RebuildSince >= RebuildStall)
@@ -1157,7 +1330,41 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
             }
         }
         else
+        {
             job.RebuildSince = null;
+            // A hand that never gets to the break, or is kept off it by other work, lets it go so another can take it.
+            // The break isn't to blame.
+            if (job.SrdCoordinates is { } unreached && _timing.CurTime - (job.LastUse ?? job.Started) >= RebuildReachTime)
+            {
+                _numob.TraceNote(worker, "work", $"rebuild at {unreached} not worked in {RebuildReachTime.TotalSeconds:0} s, let go");
+                Defer(worker, job, MobJobFailure.Stalled);
+                return false;
+            }
+        }
+
+        var underWay = UnderWay(job.Grid);
+        // Looting and salvage are done aboard another ship, so only a repair hand has to be on its own.
+        var offHull = job.Kind == WGCrewObjectiveKind.Repair && Transform(worker).GridUid != job.Grid;
+        if ((job.Outside != null || offHull) && underWay
+            || job.Outside != null && Fighting(job.Grid, job.Group))
+        {
+            _numob.TraceNote(worker, "work", job.Outside == null
+                ? "rebuild dropped: worker off the hull while the ship is under way"
+                : underWay
+                    ? "outside repair dropped: the ship is under way"
+                    : "outside repair dropped: the crew is fighting");
+            Fail(job, false);
+            Release(worker, job);
+            return false;
+        }
+
+        if (offHull && _mobGear.ThrustLeft(worker) < ReturnThrust)
+        {
+            _numob.TraceNote(worker, "work", "repair dropped: its jetpack is nearly out of gas");
+            Fail(job, false);
+            Release(worker, job);
+            return false;
+        }
 
         if (!_mobEva.OnErrand(worker) && NeedsEva(worker, job) && !_mobEva.Prepare(worker, ensure: true))
         {
@@ -1193,20 +1400,30 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
             return false;
 
         _jobs.Add(worker, job);
+        if (job.SrdCoordinates is { } at)
+            _rebuilding.Add(RebuildTile(at));
         _mobJobs.Invalidate(worker);
         return true;
     }
 
-    /// <summary>Whether a worker is already rebuilding the structure at these coordinates.</summary>
+    /// <summary>The tiles a worker is rebuilding on, kept with <see cref="_jobs"/>.</summary>
+    private readonly HashSet<(EntityUid Grid, Vector2i Tile)> _rebuilding = new();
+
+    private static (EntityUid Grid, Vector2i Tile) RebuildTile(EntityCoordinates at)
+    {
+        return (at.EntityId, new Vector2i((int) MathF.Floor(at.Position.X), (int) MathF.Floor(at.Position.Y)));
+    }
+
+    /// <summary>Whether a worker is already rebuilding on the tile of these coordinates.</summary>
     private bool Rebuilding(EntityCoordinates at)
     {
-        foreach (var job in _jobs.Values)
-        {
-            if (job.SrdCoordinates is { } other && MobJobSystem.SamePlace(other, at))
-                return true;
-        }
+        return _rebuilding.Contains(RebuildTile(at));
+    }
 
-        return false;
+    /// <summary>Whether the crewman is rebuilding something the ship can't power itself, steer or shoot without.</summary>
+    public bool OnVitalRepair(EntityUid mob)
+    {
+        return _jobs.TryGetValue(mob, out var job) && job.Vital && !job.Failed;
     }
 
     /// <summary>The step the crewman's job is at, None with no job to get on with.</summary>
@@ -1252,7 +1469,9 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
         var reached = job.SrdCoordinates is { } hole
             ? ReachesHole(mob, hole, destination)
             : job.Returning
-                ? _interaction.InRangeUnobstructed(mob, destination, range: Reach)
+                ? job.Deliver is { } machine && !TerminatingOrDeleted(machine)
+                    ? _interaction.InRangeUnobstructed(mob, machine, range: Reach)
+                    : _interaction.InRangeUnobstructed(mob, destination, range: Reach)
                 : _interaction.InRangeUnobstructed(mob,
                     stage == WGCrewWorkStage.FetchTool || job.Deliver != null
                         ? _items.ReachPoint(target)
@@ -1289,15 +1508,17 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
         if (Ready(mob, WGCrewWorkStage.Rebuild) is not { SrdCoordinates: { } at, Tool: { } srd } job)
         {
             // Arrived but not in reach, again and again: the spot is given up as blocked rather than walked to and
-            // left every second until the stall check.
+            // left every second until the stall check. Off the hull that also burns the jetpack's gas.
             if (_jobs.TryGetValue(mob, out var stuck) && !stuck.Failed && Stage(mob) == WGCrewWorkStage.Rebuild
-                && AtBreak(mob, stuck) && ++stuck.NotReady >= NotReadyLimit)
+                && (AtBreak(mob, stuck) || _numob.IsAdrift(mob)) && ++stuck.NotReady >= NotReadyLimit)
                 Defer(mob, stuck, MobJobFailure.Blocked);
             if (_numob.Tracing)
             {
                 var off = LegDestination(mob, out var leg) && Transform(mob).Coordinates.TryDistance(EntityManager, leg, out var d)
                     ? $"{d:0.0} tiles off its leg end"
                     : "no leg";
+                if (_jobs.TryGetValue(mob, out var traced) && traced.SrdCoordinates is { } hole)
+                    off += $", {HoleBlocker(mob, hole)}";
                 _numob.TraceNote(mob, "repair", $"rebuild not ready at stage {Stage(mob)}, {off}");
             }
             return true;
@@ -1315,6 +1536,7 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
             if (_numob.Tracing)
                 _numob.TraceNote(mob, "repair", $"rebuild uses {GetNetEntity(srd).Id} at {at}");
             _interaction.InteractUsingRanged(mob, srd, null, at, true);
+            job.LastUse = _timing.CurTime;
             job.NextUse = _timing.CurTime + TimeSpan.FromSeconds(2);
         }
         return false;
@@ -1373,7 +1595,18 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
     public bool Mend(EntityUid mob)
     {
         if (Ready(mob, WGCrewWorkStage.Mend) is not { Tool: { } tool } job)
+        {
+            // Arrived but not in reach, again and again: given up as blocked, as a rebuild is, rather than walked to
+            // and left at every plan.
+            if (_jobs.TryGetValue(mob, out var stuck) && !stuck.Failed && Stage(mob) == WGCrewWorkStage.Mend
+                && ++stuck.NotReady >= NotReadyLimit)
+            {
+                _numob.TraceNote(mob, "repair", $"mend of {GetNetEntity(stuck.Target).Id} out of reach {NotReadyLimit} times, given up");
+                Defer(mob, stuck, MobJobFailure.Blocked);
+            }
             return true;
+        }
+        job.NotReady = 0;
 
         if (!TryComp<DamageableComponent>(job.Target, out var damage) || damage.TotalDamage <= 0)
         {
@@ -1615,12 +1848,15 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
         /// <summary>Time actually spent executing this leg, excluding interruptions.</summary>
         public TimeSpan ActiveTime;
         public TimeSpan LastCheck = started;
+        public readonly TimeSpan Started = started;
         public TimeSpan NextUse;
         /// <summary>Rebuild steps in a row that found it not in reach of the break.</summary>
         public int NotReady;
 
-        /// <summary>When the worker reached the rebuild step of this job, for the stall check.</summary>
+        /// <summary>When the worker's current run of SRD uses on the break began, for the stall check.</summary>
         public TimeSpan? RebuildSince;
+        /// <summary>When the worker last used its SRD on the break.</summary>
+        public TimeSpan? LastUse;
         public TimeSpan? StrandedSince;
         public TimeSpan? FirstFailedMove;
         public EntityCoordinates? SrdCoordinates;
@@ -1638,6 +1874,12 @@ public sealed partial class WGCrewWorkSystem : EntitySystem, IMobJob
 
         /// <summary>A machine the cargo is fed to instead of being carried home: the engineer's fuel runs.</summary>
         public EntityUid? Deliver;
+
+        /// <summary>A rebuild of something the ship can't power itself, steer or shoot without.</summary>
+        public bool Vital;
+
+        /// <summary>Whether the way to the job crosses air the worker can't breathe, so it keeps its tank on.</summary>
+        public bool SuitUp;
     }
 }
 

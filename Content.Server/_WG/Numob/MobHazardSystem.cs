@@ -236,7 +236,7 @@ public sealed partial class MobHazardSystem : EntitySystem
             TileHurt.HazardEntity => $"{why}, hazard entity",
             // A gas fire is named over the air, whether or not the air itself hurts.
             _ when _atmos.IsHotspotActive(grid, tile) => $"{why}, gas fire",
-            TileHurt.Air => $"{why}, air",
+            TileHurt.Air => $"{why}, {AirHurtOf(mob.Owner, grid, tile, braves).ToString().ToLowerInvariant()}",
             _ => string.Empty,
         };
     }
@@ -436,11 +436,12 @@ public sealed partial class MobHazardSystem : EntitySystem
             return;
 
         var now = _timing.CurTime;
-        if (now < mob.Comp.HurtUntil || now - mob.Comp.EscapeFailedAt > mob.Comp.EscapeFailWindow)
+        var hurt = now < mob.Comp.HurtUntil || CompOrNull<RespiratorComponent>(mob)?.SuffocationCycles > 0;
+        if (hurt || now - mob.Comp.EscapeFailedAt > mob.Comp.EscapeFailWindow)
             mob.Comp.EscapeFails = 0;
 
         mob.Comp.EscapeFailedAt = now;
-        if (now < mob.Comp.HurtUntil || ++mob.Comp.EscapeFails < mob.Comp.EscapeFailLimit)
+        if (hurt || ++mob.Comp.EscapeFails < mob.Comp.EscapeFailLimit)
             return;
 
         mob.Comp.EscapeFails = 0;
@@ -725,12 +726,31 @@ public sealed partial class MobHazardSystem : EntitySystem
     /// </summary>
     private bool HarmfulAir(EntityUid mob, EntityUid grid, Vector2i tile, MobBravesFireEvent braves = default)
     {
+        return AirHurtOf(mob, grid, tile, braves) != AirHurt.None;
+    }
+
+    /// <summary>What of the tile's fire or air would hurt the mob, as <see cref="HarmfulAir"/> judges it.</summary>
+    private enum AirHurt : byte
+    {
+        None,
+        Fire,
+        Heat,
+        Smoke,
+        Pressure,
+    }
+
+    private AirHurt AirHurtOf(EntityUid mob, EntityUid grid, Vector2i tile, MobBravesFireEvent braves)
+    {
         if (braves.Fire ? _atmos.IsHotspotActive(grid, tile) : OnFire(grid, tile) || NearFire(mob, grid, tile))
-            return true;
+            return AirHurt.Fire;
+
+        // The little air shut in with a closed door is gone once it opens.
+        if (_atmos.IsTileAirBlockedCached(grid, tile))
+            return AirHurt.None;
 
         // With the map given, a tile the grid keeps no air for reads as the planet's air, not as vacuum.
         if (_atmos.GetTileMixture(grid, Transform(grid).MapUid, tile) is not { } air)
-            return false;
+            return AirHurt.None;
 
         // As with pressure: a mob already burning or freezing flees bad air, and otherwise only a mob in tolerable
         // air avoids it, or on a frozen planet every tile would be a hazard.
@@ -743,7 +763,7 @@ public sealed partial class MobHazardSystem : EntitySystem
                 || TryComp<FlammableComponent>(mob, out var burning) && burning.OnFire
                 || !(OwnAir(mob) is { TotalMoles: >= MinMoles } ownAir
                     && HurtsAt(temperature, ownAir.Temperature))))
-            return true;
+            return AirHurt.Heat;
 
         // Air a breathing mob off internals can't breathe, low on oxygen or foul, is fled as bad pressure is: once it
         // is suffocating, or from breathable air, or every tile of a vented ship would be a hazard.
@@ -756,26 +776,27 @@ public sealed partial class MobHazardSystem : EntitySystem
             if (!MobEvaSystem.IsBreathable(lungs, air, air.Pressure, foul)
                 && (respirator.SuffocationCycles > 0
                     || OwnAir(mob) is { } breath && MobEvaSystem.IsBreathable(lungs, breath, breath.Pressure, foul)))
-                return true;
+                return AirHurt.Smoke;
         }
 
         // Pressure cannot hurt a mob sealed in a suit and helmet and breathing from a tank. But one with nothing to
         // do out in the vacuum of its own ship goes back inside, as a crewman would.
+        bool hurts;
         if (_gear.IsSealed(mob))
-            return air.Pressure < Atmospherics.WarningLowPressure && IdleOutsideShip(mob, grid, tile);
-        if (!TryComp<BarotraumaComponent>(mob, out var barotrauma))
-            return false;
-
-        var pressure = air.Pressure;
+            hurts = air.Pressure < Atmospherics.WarningLowPressure && IdleOutsideShip(mob, grid, tile);
+        else if (!TryComp<BarotraumaComponent>(mob, out var barotrauma))
+            hurts = false;
         // Felt through the mob's suit: a suited mob already hurting is not driven off every vacuum tile.
-        if (barotrauma.TakingDamage)
-            return _barotrauma.GetFeltLowPressure(mob, barotrauma, pressure) <= Atmospherics.WarningLowPressure
-                || _barotrauma.GetFeltHighPressure(mob, barotrauma, pressure) >= Atmospherics.WarningHighPressure;
-
+        else if (barotrauma.TakingDamage)
+            hurts = _barotrauma.GetFeltLowPressure(mob, barotrauma, air.Pressure) <= Atmospherics.WarningLowPressure
+                    || _barotrauma.GetFeltHighPressure(mob, barotrauma, air.Pressure) >= Atmospherics.WarningHighPressure;
         // Only a mob in good air avoids bad pressure, or on a vacuum rock every tile would be a hazard.
-        return HurtsAt(mob, barotrauma, pressure)
-            && OwnAir(mob) is { } own
-            && !HurtsAt(mob, barotrauma, own.Pressure);
+        else
+            hurts = HurtsAt(mob, barotrauma, air.Pressure)
+                    && OwnAir(mob) is { } own
+                    && !HurtsAt(mob, barotrauma, own.Pressure);
+
+        return hurts ? AirHurt.Pressure : AirHurt.None;
     }
 
     /// <summary>Idle crew avoid open space, but a vented deck still has posts and consoles to reach.</summary>

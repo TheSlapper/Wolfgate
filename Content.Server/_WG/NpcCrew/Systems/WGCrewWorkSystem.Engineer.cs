@@ -5,6 +5,7 @@ using Content.Server.Ame.EntitySystems;
 using Content.Server.Materials;
 using Content.Server.NodeContainer.EntitySystems;
 using Content.Server.NodeContainer.Nodes;
+using Content.Server.Power.Components;
 using Content.Server.Power.EntitySystems;
 using Content.Server.Power.Generator;
 using Content.Server.Stack;
@@ -112,7 +113,7 @@ public sealed partial class WGCrewWorkSystem
     /// <summary>Commissioned reactors whose coolant loop is still to be charged: a reactor's pipes only appear on its first tick.</summary>
     private readonly HashSet<EntityUid> _uncharged = new();
 
-    /// <summary>Gives every idle engineer with a plant in need the job of seeing to it.</summary>
+    /// <summary>Keeps each crewed ship's power up: engineers tend the plant, and any free hand restores lost power.</summary>
     private void TendPower()
     {
         if (_timing.CurTime >= _nextTrim)
@@ -126,32 +127,73 @@ public sealed partial class WGCrewWorkSystem
 
         _nextTend = _timing.CurTime + TendInterval;
         ChargeLoops();
-        var watched = new HashSet<EntityUid>();
-        var query = EntityQueryEnumerator<WGCrewEngineerComponent, WGCrewComponent, TransformComponent>();
-        while (query.MoveNext(out var uid, out _, out var crew, out var xform))
+        _watched.Clear();
+        ReadOutages();
+        var engineers = EntityQueryEnumerator<WGCrewEngineerComponent, WGCrewComponent, TransformComponent>();
+        while (engineers.MoveNext(out var uid, out _, out var crew, out var xform))
         {
-            if (!_mobs.IsAlive(uid) || HasComp<ActorComponent>(uid) || crew.Duty != WGCrewDuties.Guard
-                || xform.GridUid is not { } grid || (crew.Post?.EntityId ?? grid) != grid)
-                continue;
-
-            // From its post the engineer keeps an eye on the reactor gauges whatever else it is at.
-            if (watched.Add(grid))
-                WatchReactors(grid);
-
-            if (_jobs.ContainsKey(uid) || _weapons.HasLiveThreat(uid) || _mobJobs.Unsettled(uid))
-                continue;
-
-            if (!FindPlantWork(grid, uid, out var machine, out var fuel))
-                continue;
-
-            // With fuel to fetch the job starts at the stores; a plant that only wants switching on is walked to at once.
-            var home = crew.Post ?? xform.Coordinates;
-            Assign(uid, new Job(grid, crew.Group, WGCrewObjectiveKind.Resupply, fuel ?? machine, home, null, _timing.CurTime)
-            {
-                Deliver = machine,
-                Returning = fuel == null,
-            });
+            TendPower(uid, crew, xform, true);
         }
+
+        var hands = EntityQueryEnumerator<WGCrewComponent, TransformComponent>();
+        while (hands.MoveNext(out var uid, out var crew, out var xform))
+        {
+            if (!HasComp<WGCrewEngineerComponent>(uid))
+                TendPower(uid, crew, xform, false);
+        }
+
+        NoteOutages(_timing.CurTime);
+    }
+
+    /// <summary>Grids looked over in this <see cref="TendPower"/>.</summary>
+    private readonly HashSet<EntityUid> _watched = new();
+
+    /// <summary>Gives one crewman power work if its ship wants it.</summary>
+    private void TendPower(EntityUid uid, WGCrewComponent crew, TransformComponent xform, bool engineer)
+    {
+        if (!_mobs.IsAlive(uid) || HasComp<ActorComponent>(uid) || crew.Duty != WGCrewDuties.Guard
+            || xform.GridUid is not { } grid || (crew.Post?.EntityId ?? grid) != grid)
+            return;
+
+        if (_watched.Add(grid))
+        {
+            // The ship's gauges are read from any post aboard, whoever reads them.
+            WatchReactors(grid);
+            if (DarkGuns(grid) is { } console)
+            {
+                NoteDarkGuns(grid, console);
+                _powerOut.TryAdd(grid, console);
+                _powerLost.Add(grid);
+            }
+        }
+
+        EntityUid? outage = _powerOut.TryGetValue(grid, out var dark) ? dark : null;
+        if (!engineer && outage == null)
+            return;
+
+        _jobs.TryGetValue(uid, out var current);
+        if (current != null && (outage == null || current.Deliver != null || current.Vital)
+            || _weapons.HasLiveThreat(uid) || _mobJobs.Unsettled(uid))
+            return;
+
+        EntityUid machine;
+        EntityUid? fuel = null;
+        if (!(outage is { } apc && FindBreakerWork(grid, uid, apc, out machine))
+            && !FindPlantWork(grid, uid, out machine, out fuel))
+            return;
+
+        if (current != null)
+        {
+            _numob.TraceNote(uid, "work", $"{current.Kind} job dropped: the ship's power is out");
+            EndJob(uid, current);
+        }
+
+        var home = crew.Post ?? xform.Coordinates;
+        Assign(uid, new Job(grid, crew.Group, WGCrewObjectiveKind.Resupply, fuel ?? machine, home, null, _timing.CurTime)
+        {
+            Deliver = machine,
+            Returning = fuel == null,
+        });
     }
 
     /// <summary>The first machine of the ship's plant that wants fuel or switching on, with the fuel for it if any.</summary>
@@ -162,7 +204,8 @@ public sealed partial class WGCrewWorkSystem
         var generators = EntityQueryEnumerator<FuelGeneratorComponent, TransformComponent>();
         while (generators.MoveNext(out var uid, out var generator, out var xform))
         {
-            if (xform.GridUid != grid || !xform.Anchored || Tended(uid) || _mobJobs.Avoids(engineer, uid))
+            if (xform.GridUid != grid || !xform.Anchored || Tended(uid) || _mobJobs.Avoids(engineer, uid)
+                || Burning(grid, xform))
                 continue;
 
             var left = _generators.GetFuel(uid);
@@ -183,7 +226,8 @@ public sealed partial class WGCrewWorkSystem
         var reactors = EntityQueryEnumerator<AmeControllerComponent, TransformComponent>();
         while (reactors.MoveNext(out var uid, out var controller, out var xform))
         {
-            if (xform.GridUid != grid || !xform.Anchored || Tended(uid) || _mobJobs.Avoids(engineer, uid))
+            if (xform.GridUid != grid || !xform.Anchored || Tended(uid) || _mobJobs.Avoids(engineer, uid)
+                || Burning(grid, xform))
                 continue;
 
             var charge = Antimatter(controller);
@@ -313,9 +357,20 @@ public sealed partial class WGCrewWorkSystem
         return true;
     }
 
-    /// <summary>Switches on a generator with fuel in it, or sets a fuelled reactor injecting at the textbook rate.</summary>
+    /// <summary>Switches on a fuelled generator or an APC's breaker, or sets a fuelled reactor injecting.</summary>
     private void Start(EntityUid machine, EntityUid? user)
     {
+        if (TryComp<ApcComponent>(machine, out var apc))
+        {
+            if (!apc.MainBreakerEnabled)
+            {
+                _apcs.ApcToggleBreaker(machine, apc);
+                Log.Info($"guns dark on {ToPrettyString(Transform(machine).GridUid)}: "
+                         + $"{ToPrettyString(user)} switches on the breaker of {ToPrettyString(machine)}");
+            }
+            return;
+        }
+
         if (TryComp<FuelGeneratorComponent>(machine, out var generator))
         {
             if (!generator.On && _generators.GetFuel(machine) > 0f)
@@ -937,12 +992,12 @@ public sealed partial class WGCrewWorkSystem
         _atmos.Merge(air, nitrogen);
     }
 
-    /// <summary>Has every living posted engineer trim the turbines of its ship.</summary>
+    /// <summary>Has the crew of every ship with a living posted hand trim its turbines.</summary>
     private void TrimTurbines()
     {
         var trimmed = new HashSet<EntityUid>();
-        var query = EntityQueryEnumerator<WGCrewEngineerComponent, WGCrewComponent, TransformComponent>();
-        while (query.MoveNext(out var uid, out _, out var crew, out var xform))
+        var query = EntityQueryEnumerator<WGCrewComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out var crew, out var xform))
         {
             if (!_mobs.IsAlive(uid) || HasComp<ActorComponent>(uid) || crew.Duty != WGCrewDuties.Guard
                 || xform.GridUid is not { } grid || (crew.Post?.EntityId ?? grid) != grid || !trimmed.Add(grid))

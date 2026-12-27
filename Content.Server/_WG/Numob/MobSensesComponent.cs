@@ -28,6 +28,10 @@ public sealed partial class MobSensesComponent : Component
     [DataField]
     public float VisionRange;
 
+    /// <summary>How far the mob can see an attacker that hit it within <see cref="ThreatMemory"/>, if past its vision.</summary>
+    [DataField]
+    public float ThreatSightRange;
+
     /// <summary>A hostile stealthed past this is not seen.</summary>
     [DataField]
     public float StealthThreshold = 0.5f;
@@ -128,7 +132,7 @@ public sealed partial class MobSensesComponent : Component
 
     /// <summary>Time from the sound to the resting mob getting up.</summary>
     [DataField]
-    public TimeSpan RestWakeDelay = TimeSpan.FromSeconds(2);
+    public TimeSpan RestWakeDelay = TimeSpan.FromSeconds(1);
 
     /// <summary>The mob rests in a bed: it sees nothing, and gets up when hurt or on a loud sound.</summary>
     [ViewVariables]
@@ -228,7 +232,7 @@ public sealed partial class MobSensesComponent : Component
     /// view, so tracking a target tick by tick costs traffic. 0 turns it every time.
     /// </summary>
     [DataField]
-    public float FaceTolerance = 3f;
+    public float FaceTolerance = 10f;
 
     /// <summary>A hostile this close is noticed whichever way the mob faces.</summary>
     [DataField]
@@ -236,11 +240,11 @@ public sealed partial class MobSensesComponent : Component
 
     /// <summary>Seconds of clear sight to notice a hostile beside the mob.</summary>
     [DataField]
-    public float NoticeNear = 0.3f;
+    public float NoticeNear = 0.15f;
 
     /// <summary>Seconds of clear sight to notice a hostile at the edge of the mob's vision.</summary>
     [DataField]
-    public float NoticeFar = 1.2f;
+    public float NoticeFar = 0.6f;
 
     /// <summary>Awareness at which the mob goes to look. At 1 the hostile is known.</summary>
     [DataField]
@@ -408,7 +412,7 @@ public sealed partial class MobSensesComponent : Component
     /// the first time, or a new hostile, replans at once.
     /// </summary>
     [DataField]
-    public TimeSpan VisibilityHold = TimeSpan.FromSeconds(0.4);
+    public TimeSpan VisibilityHold = TimeSpan.FromSeconds(0.2);
 
     /// <summary>Whether the hostile was visible when the mob last replanned for its senses.</summary>
     [ViewVariables]
@@ -475,11 +479,11 @@ public sealed partial class MobSensesComponent : Component
 
     /// <summary>Seconds before the mob alerts allies to a new hostile, or an ally follows its glance.</summary>
     [DataField]
-    public float CalloutDelayMin = 0.5f;
+    public float CalloutDelayMin = 0.25f;
 
     /// <summary>Most seconds before the mob alerts allies to a new hostile, or an ally follows its glance.</summary>
     [DataField]
-    public float CalloutDelayMax = 1f;
+    public float CalloutDelayMax = 0.5f;
 
     /// <summary>Score bonus for a hostile the mob sees.</summary>
     [DataField]
@@ -523,6 +527,14 @@ public sealed partial class MobSensesComponent : Component
     [DataField]
     public float StickWeight = 0.25f;
 
+    /// <summary>Score taken off a hostile the mob found no way to, such as one behind glass, within the memory.</summary>
+    [DataField]
+    public float UnreachableWeight = 1f;
+
+    /// <summary>How long a hostile the mob found no way to scores lower.</summary>
+    [DataField]
+    public TimeSpan UnreachableMemory = TimeSpan.FromSeconds(10);
+
     /// <summary>Taken off a hostile's score while an ally stands in the mob's line of fire to it.</summary>
     [DataField]
     public float BlockedWeight = 2f;
@@ -562,6 +574,14 @@ public sealed partial class MobSensesComponent : Component
     /// <summary>The mob has called out that it lost its hostile, and not seen it since.</summary>
     [ViewVariables]
     public bool LostCalled;
+
+    /// <summary>The hostile the mob last barked about losing, and until when losing it again stays unsaid.</summary>
+    [ViewVariables]
+    public EntityUid? LostBarked;
+
+    /// <inheritdoc cref="LostBarked"/>
+    [ViewVariables]
+    public TimeSpan LostBarkedUntil;
 
     /// <summary>Who last attacked the mob, or for a wary mob what it watches or runs from; null for a bare position.</summary>
     [ViewVariables]
@@ -646,6 +666,10 @@ public sealed partial class MobSensesComponent : Component
     /// <summary>When the mob next glances around.</summary>
     [ViewVariables]
     public TimeSpan NextGlance;
+
+    /// <summary>When the mob last glanced, by itself or after an ally.</summary>
+    [ViewVariables]
+    public TimeSpan LastGlance;
 
     /// <summary>When the mob last glanced, so allies can look the same way.</summary>
     [ViewVariables]
@@ -738,6 +762,9 @@ public sealed class MobKnownHostile
 
     /// <summary>Where the hostile was last seen.</summary>
     public EntityCoordinates SeenPosition = EntityCoordinates.Invalid;
+
+    /// <summary>Until when the mob found no way to the hostile, so a reachable one is picked over it.</summary>
+    public TimeSpan UnreachableUntil;
 
     /// <summary>The hostile's velocity when last seen, in the frame of <see cref="SeenPosition"/>.</summary>
     public Vector2 Velocity;

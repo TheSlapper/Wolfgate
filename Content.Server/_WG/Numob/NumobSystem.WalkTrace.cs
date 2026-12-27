@@ -3,11 +3,19 @@ using Content.Server.NPC.Pathfinding;
 using Content.Server.Atmos.Components;
 using Content.Shared.Doors.Components;
 using Content.Shared.Movement.Components;
+using Content.Shared.Movement.Pulling.Components;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Physics.Components;
+using Robust.Shared.Physics.Systems;
 
 namespace Content.Server._WG.Numob;
 
 public sealed partial class NumobSystem
 {
+    [Dependency] private SharedPhysicsSystem _physics = default!;
+
+    private readonly HashSet<EntityUid> _touching = new();
+
     /// <summary>Each traced mob's steering status at the last look, to trace a walk failure once.</summary>
     private readonly Dictionary<EntityUid, SteeringStatus> _walkStatus = new();
 
@@ -70,7 +78,8 @@ public sealed partial class NumobSystem
             reason = steering.Pathfind
                 ? "path still searching"
                 : $"path ran out, speed {CompOrNull<MovementSpeedModifierComponent>(uid)?.CurrentSprintSpeed ?? 0f:0.0}, "
-                  + $"no progress for {(_timing.CurTime - steering.LastStuckTime).TotalSeconds:0.0} s";
+                  + $"no progress for {(_timing.CurTime - steering.LastStuckTime).TotalSeconds:0.0} s, "
+                  + Whereabouts(uid, xform, steering);
         else
         {
             var node = steering.CurrentPath.Peek();
@@ -88,4 +97,39 @@ public sealed partial class NumobSystem
 
         TraceNote(uid, "walk", $"failed: {reason}, target {far} off, path {steering.CurrentPath.Count}");
     }
+
+    /// <summary>Where a walk with no path ended, where it was headed and what the mob is up against.</summary>
+    private string Whereabouts(EntityUid uid, TransformComponent xform, NPCSteeringComponent steering)
+    {
+        _touching.Clear();
+        _physics.GetContactingEntities(uid, _touching);
+        var touches = "";
+        foreach (var other in _touching)
+        {
+            touches += $" {MetaData(other).EntityPrototype?.ID ?? "grid"} ({GetNetEntity(other)}{(Transform(other).Anchored ? "" : ", loose")})";
+        }
+
+        var frame = xform.GridUid ?? _transform.GetGrid(steering.Coordinates);
+        var goal = frame is { } grid
+            ? _transform.ToCoordinates(grid, _transform.ToMapCoordinates(steering.Coordinates)).Position
+            : _transform.ToMapCoordinates(steering.Coordinates).Position;
+        var from = frame is { } own
+            ? _transform.ToCoordinates(own, _transform.GetMapCoordinates(uid)).Position
+            : _transform.GetWorldPosition(uid);
+        return $"adrift {IsAdrift(uid)}, frame {(frame is { } hull ? GetNetEntity(hull) : "map")}, from {from:0.0} to {goal:0.0}, "
+               + $"touches{(touches.Length > 0 ? touches : " nothing")}";
+    }
+
+    /// <summary>Traces how someone who is down came to be on another hull, or off one.</summary>
+    private void OnParentChanged(Entity<NumobComponent> ent, ref EntParentChangedMessage args)
+    {
+        if (!_trace || TerminatingOrDeleted(ent) || !IsDowned(ent) || args.Transform.ParentUid == args.OldParent)
+            return;
+
+        var puller = CompOrNull<PullableComponent>(ent)?.Puller;
+        TraceNote(ent, "state", $"down, moved from {Hull(args.OldParent)} to {Hull(args.Transform.ParentUid)}, "
+            + $"pulled by {(puller is { } by ? GetNetEntity(by) : "nobody")}");
+    }
+
+    private string Hull(EntityUid? parent) => parent is { } uid && !TerminatingOrDeleted(uid) ? $"{Name(uid)} ({GetNetEntity(uid)})" : "nothing";
 }

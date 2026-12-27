@@ -179,6 +179,10 @@ public sealed partial class MobAidComponent : Component
     public TimeSpan LastTry;
     public TimeSpan NextTry;
 
+    /// <summary>When the mob last looked for an ally to help.</summary>
+    [ViewVariables]
+    public TimeSpan LastLook;
+
     /// <summary>When the mob first and last saw each ally that needs treating.</summary>
     public Dictionary<EntityUid, (TimeSpan First, TimeSpan Last)> Seen = new();
 

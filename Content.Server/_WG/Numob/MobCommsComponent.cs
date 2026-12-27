@@ -36,6 +36,18 @@ public sealed partial class MobCommsComponent : Component
     [DataField]
     public TimeSpan Cooldown = TimeSpan.FromSeconds(15);
 
+    /// <summary>How long after its last report a mob fighting alone or outnumbered calls again. Zero is off.</summary>
+    [DataField]
+    public TimeSpan RecallCooldown;
+
+    /// <summary>Hostiles it knows of beyond its allies nearby that count as outnumbered.</summary>
+    [DataField]
+    public int OutnumberedAt = 2;
+
+    /// <summary>Allies nearby at the last check, to tell when the mob has just been left alone.</summary>
+    [ViewVariables]
+    public int LastAllies;
+
     /// <summary>How long allies that hear a report but aren't sent stay braced.</summary>
     [DataField]
     public TimeSpan BraceTime = TimeSpan.FromSeconds(20);

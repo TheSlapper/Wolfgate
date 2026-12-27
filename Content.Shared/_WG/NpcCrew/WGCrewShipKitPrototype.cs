@@ -26,4 +26,12 @@ public sealed partial class WGCrewShipKitPrototype : IPrototype
     /// <summary>His air, in a pocket.</summary>
     [DataField]
     public EntProtoId? Tank;
+
+    /// <summary>A light for the second pocket, or the bag when that is taken. It shines from a pocket.</summary>
+    [DataField]
+    public EntProtoId? Light;
+
+    /// <summary>Items put in the crewman's bag, one of each.</summary>
+    [DataField]
+    public List<EntProtoId> Stowed = new();
 }

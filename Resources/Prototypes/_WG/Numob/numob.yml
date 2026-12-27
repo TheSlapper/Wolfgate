@@ -180,6 +180,11 @@
         - !type:HTNCompoundTask
           task: WGNumobHazardCompound
 
+    # A door it is prying: one it can't see an enemy through is finished before anything is drawn.
+    - tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobFinishPryOperator
+
     - tasks:
         - !type:HTNCompoundTask
           task: WGNumobStandDownCompound
@@ -227,6 +232,11 @@
     - tasks:
         - !type:HTNCompoundTask
           task: WGNumobHazardCompound
+
+    # A door it is prying: one it can't see an enemy through is finished before anything is drawn.
+    - tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobFinishPryOperator
 
     - tasks:
         - !type:HTNCompoundTask
@@ -745,15 +755,11 @@
         - !type:HTNCompoundTask
           task: WGNumobSlotCombat
 
-    # Backing off from a melee attacker as fast as the mob only gets it hit from behind: it stands and fires.
     - preconditions:
         - !type:MobHostilePointBlankPrecondition
-        - !type:MobThreatWeaponPrecondition
-          weapon: Melee
-          invert: true
       tasks:
         - !type:HTNCompoundTask
-          task: WGNumobKeepDistanceCompound
+          task: WGNumobMagdumpCompound
 
     - preconditions:
         - !type:MobHostilePointBlankPrecondition
@@ -815,14 +821,10 @@
         - !type:HTNCompoundTask
           task: WGNumobRefillCompound
 
-    # Only from a hostile in sight: one behind a wall is gone after, not backed off from.
     - preconditions:
         - !type:MobHostileClosePrecondition
         - !type:MobGunReadyPrecondition
         - !type:MobTargetVisiblePrecondition
-        - !type:MobThreatWeaponPrecondition
-          weapon: Melee
-          invert: true
       tasks:
         - !type:HTNCompoundTask
           task: WGNumobKeepDistanceCompound
@@ -1321,8 +1323,7 @@
           operator: !type:MobPickApproachOperator
 
         - !type:HTNPrimitiveTask
-          operator: !type:MoveToOperator
-            pathfindInPlanning: false
+          operator: !type:MobFireMoveOperator
             targetKey: TacticalCoordinates
             rangeKey: MovementRangeClose
 
@@ -1342,8 +1343,7 @@
           operator: !type:MobPickAdvanceOperator
 
         - !type:HTNPrimitiveTask
-          operator: !type:MoveToOperator
-            pathfindInPlanning: false
+          operator: !type:MobFireMoveOperator
             targetKey: TacticalCoordinates
             rangeKey: MovementRangeClose
 
@@ -1737,6 +1737,21 @@
             targetKey: TacticalCoordinates
             decision: Backoff
 
+- type: htnCompound
+  id: WGNumobMagdumpCompound
+  branches:
+    - tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobPickBoltOperator
+            step: 4
+            failCooldown: 2
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MobFireMoveOperator
+            targetKey: TacticalCoordinates
+            decision: Backoff
+            magdump: true
+
 # Move out of sight and wait.
 - type: htnCompound
   id: WGNumobHideCompound
@@ -1860,7 +1875,7 @@
 
     - tasks:
         - !type:HTNCompoundTask
-          task: FoodCompound
+          task: WGNumobRefreshCompound
 
     - preconditions:
         - !type:BuckledPrecondition
@@ -2083,11 +2098,16 @@
         - !type:HTNPrimitiveTask
           operator: !type:MobFireMoveOperator
             targetKey: TacticalCoordinates
+            followHostile: true
 
     - preconditions:
         - !type:MobGunReadyPrecondition
         - !type:MobAdvanceAllowedPrecondition
       tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobHoldOnFailOperator
+            wait: 3
+
         - !type:HTNPrimitiveTask
           operator: !type:MobClaimAdvanceOperator
 

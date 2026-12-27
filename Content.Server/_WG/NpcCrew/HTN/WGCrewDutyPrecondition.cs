@@ -28,14 +28,19 @@ public sealed partial class WGCrewDutyPrecondition : HTNPrecondition
     [DataField]
     public bool NeedsConsole;
 
+    /// <summary>A pilot or gunner counts only while at its console.</summary>
+    [DataField]
+    public bool AtConsole;
+
     public override bool IsMet(NPCBlackboard blackboard)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         return _entManager.TryGetComponent<WGCrewComponent>(owner, out var crew)
-            && (Duties.Contains(crew.Duty) && (!NeedsConsole || HasConsole(owner, crew))) != Invert;
+            && (Duties.Contains(crew.Duty) && (!NeedsConsole && !AtConsole || HasConsole(owner, crew, AtConsole)))
+            != Invert;
     }
 
-    private bool HasConsole(EntityUid owner, WGCrewComponent crew)
+    private bool HasConsole(EntityUid owner, WGCrewComponent crew, bool atOnly)
     {
         WGCrewConsole? kind = crew.Duty switch
         {
@@ -50,6 +55,6 @@ public sealed partial class WGCrewDutyPrecondition : HTNPrecondition
         if (duty.AtConsole(owner))
             return true;
 
-        return duty.TryFindConsole(owner, true, out _);
+        return !atOnly && duty.TryFindConsole(owner, true, out _);
     }
 }

@@ -108,6 +108,7 @@ public sealed partial class NumobSystem
             senses.HostileMemory *= scale;
             senses.HearingRange *= scale;
             senses.VisionRange *= scale;
+            senses.ThreatSightRange *= scale;
             senses.AlertRange *= scale;
             senses.AwarenessDecay /= scale;
             if (senses.VisionAngle > 0f)

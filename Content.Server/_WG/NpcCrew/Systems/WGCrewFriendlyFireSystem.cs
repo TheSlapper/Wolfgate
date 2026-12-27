@@ -233,7 +233,7 @@ public sealed partial class WGCrewFriendlyFireSystem : EntitySystem
 
     private bool ProtectedCrew(EntityUid shooter, EntityUid target, bool shipWeapon)
     {
-        if (!TryComp<WGCrewComponent>(shooter, out var crew))
+        if (!TryComp<WGCrewComponent>(shooter, out var crew) || Deleted(target))
             return false;
         if (_crew.SameCrew(shooter, target))
             return true;

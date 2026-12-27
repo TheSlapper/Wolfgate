@@ -263,20 +263,15 @@
     price: 0
 
 - type: entity
-  parent: ClothingHeadHardsuitBase
+  parent: [ ClothingHeadHardsuitBase, ClothingHeadSuitWithLightBase ]
   id: WGClothingHeadHelmetHardsuitReaver
   name: reaver raider helmet
-  description: A death squad helmet in Ashfall red. The lenses still glow; the electronics behind them are long gone.
+  description: A death squad helmet in Ashfall red. The optics behind the lenses are long gone, but the lamp still works.
   components:
   - type: Sprite
     sprite: Clothing/Head/Hardsuits/deathsquad.rsi
   - type: Clothing
     sprite: Clothing/Head/Hardsuits/deathsquad.rsi
-    clothingVisuals:
-      head:
-      - state: equipped-HELMET
-      head-vox:
-      - state: equipped-HELMET-vox
   - type: PressureProtection
     highPressureMultiplier: 0.3
     lowPressureMultiplier: 1000

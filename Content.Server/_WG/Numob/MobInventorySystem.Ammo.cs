@@ -144,6 +144,9 @@ public sealed partial class MobInventorySystem
         if (TryComp<MobInventoryComponent>(uid, out var comp))
             comp.NextReserveCheck = TimeSpan.Zero;
 
+        // A spare put in a bag fires no hand or slot event.
+        ForgetAmmo(uid);
+
         if (TryGetHeldGun(uid, out var gun))
             Ready(uid, gun);
 

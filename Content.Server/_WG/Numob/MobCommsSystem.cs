@@ -34,6 +34,9 @@ public sealed partial class MobCommsSystem : EntitySystem
     private readonly List<EntityUid> _net = new();
     private readonly List<(EntityCoordinates At, float Range)> _jammers = new();
 
+    /// <summary>Mobs that are medics, so a medic check walks only them.</summary>
+    private readonly HashSet<EntityUid> _medics = new();
+
     /// <summary>The tick <see cref="_jammers"/> was gathered on; every send that tick reuses it.</summary>
     private GameTick _jammersTick = GameTick.Zero;
 
@@ -52,7 +55,21 @@ public sealed partial class MobCommsSystem : EntitySystem
             _candidates.Clear();
             _jammers.Clear();
             _jammersTick = GameTick.Zero;
+            _medics.Clear();
         });
+        SubscribeLocalEvent<MobAidComponent, ComponentStartup>(OnAidStartup);
+        SubscribeLocalEvent<MobAidComponent, ComponentShutdown>(OnAidShutdown);
+    }
+
+    private void OnAidStartup(Entity<MobAidComponent> ent, ref ComponentStartup args)
+    {
+        if (ent.Comp.Medic)
+            _medics.Add(ent);
+    }
+
+    private void OnAidShutdown(Entity<MobAidComponent> ent, ref ComponentShutdown args)
+    {
+        _medics.Remove(ent);
     }
 
     public override void Update(float frameTime)
@@ -119,6 +136,24 @@ public sealed partial class MobCommsSystem : EntitySystem
         }
     }
 
+    /// <summary>Calls for backup again while the mob fights alone or outnumbered.</summary>
+    public void CallIfLosing(Entity<MobSensesComponent> ent, MapCoordinates position, EntityUid hostile, TimeSpan now)
+    {
+        if (!TryComp<MobCommsComponent>(ent, out var comms) || comms.RecallCooldown <= TimeSpan.Zero)
+            return;
+
+        var senses = ent.Comp;
+        var leftAlone = senses.Allies == 0 && comms.LastAllies > 0;
+        comms.LastAllies = senses.Allies;
+        if (comms.Pending != null
+            || senses.Allies > 0 && senses.Hostiles - senses.Allies < comms.OutnumberedAt
+            || !leftAlone && now < comms.LastReport + comms.RecallCooldown)
+            return;
+
+        comms.NextReport = now;
+        Report(ent, position, null, hostile, now);
+    }
+
     /// <summary>
     /// Tells every friendly mob on the caller's comms that treats allies of one that is down, so one with the means
     /// comes for it.
@@ -160,11 +195,12 @@ public sealed partial class MobCommsSystem : EntitySystem
             return false;
 
         var from = _transform.GetMapCoordinates(uid);
-        var query = EntityQueryEnumerator<MobCommsComponent, MobAidComponent, TransformComponent>();
-        while (query.MoveNext(out var other, out var comms, out var aid, out var xform))
+        foreach (var other in _medics)
         {
             if (other != uid
-                && aid.Medic
+                && !Paused(other)
+                && TryComp<MobCommsComponent>(other, out var comms)
+                && TryComp(other, out TransformComponent? xform)
                 && comms.Kind == own.Kind
                 && xform.MapID == from.MapId
                 && (_transform.GetWorldPosition(xform) - from.Position).Length() <= own.Range

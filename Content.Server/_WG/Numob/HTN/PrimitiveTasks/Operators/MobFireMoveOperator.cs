@@ -5,6 +5,7 @@ using Content.Server.NPC.HTN.PrimitiveTasks;
 using Content.Server.NPC.Pathfinding;
 using Content.Server.NPC.Systems;
 using Content.Shared.CombatMode;
+using Content.Shared.Movement.Components;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
 
@@ -17,11 +18,18 @@ public sealed partial class MobFireMoveOperator : MobOperator, IHtnConditionalSh
     [Dependency] private IEntityManager _entManager = default!;
     [Dependency] private IGameTiming _timing = default!;
     private NumobSystem _ai = default!;
+    private MobAimSystem _aim = default!;
     private MobCombatSystem _combat = default!;
     private NPCSteeringSystem _steering = default!;
     private SharedTransformSystem _transform = default!;
 
     private static readonly TimeSpan SightHold = TimeSpan.FromSeconds(0.5);
+
+    /// <summary>Blackboard key set while this move added the mob's <see cref="NoRotateOnMoveComponent"/>.</summary>
+    private const string NoRotateKey = "FireMoveNoRotate";
+
+    /// <summary>Blackboard key set while the move keeps combat mode on with its firing stopped.</summary>
+    private const string CombatKey = "FireMoveCombatOn";
 
     /// <summary>When the move's steering stops.</summary>
     [DataField]
@@ -63,10 +71,27 @@ public sealed partial class MobFireMoveOperator : MobOperator, IHtnConditionalSh
     [DataField]
     public MobDecisionKind Decision = MobDecisionKind.None;
 
+    /// <summary>Walks to where the hostile is while the mob sees it or just lost it, not to the planned spot.</summary>
+    [DataField]
+    public bool FollowHostile;
+
+    /// <summary>How far the hostile moves from the walk's end before the walk is turned towards it.</summary>
+    [DataField]
+    public float FollowGap = 2f;
+
+    /// <summary>Fires as fast as the gun allows, full auto if it has it, with no wait and a wide aim.</summary>
+    [DataField]
+    public bool Magdump;
+
+    /// <summary>How far off the hostile the gun may point for a magdump shot.</summary>
+    [DataField]
+    public Angle MagdumpAccuracy = Angle.FromDegrees(60);
+
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
         _ai = sysManager.GetEntitySystem<NumobSystem>();
+        _aim = sysManager.GetEntitySystem<MobAimSystem>();
         _combat = sysManager.GetEntitySystem<MobCombatSystem>();
         _steering = sysManager.GetEntitySystem<NPCSteeringSystem>();
         _transform = sysManager.GetEntitySystem<SharedTransformSystem>();
@@ -108,7 +133,7 @@ public sealed partial class MobFireMoveOperator : MobOperator, IHtnConditionalSh
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
         _steering.Unregister(owner);
-        StopFiring(owner);
+        StopFiring(owner, blackboard, true);
         blackboard.Remove<TimeSpan>(TimerKey);
         blackboard.Remove<bool>(DirectMoveKey);
         blackboard.Remove<PathResultEvent>(PathfindKey);
@@ -116,10 +141,33 @@ public sealed partial class MobFireMoveOperator : MobOperator, IHtnConditionalSh
             blackboard.Remove<EntityCoordinates>(TargetKey);
     }
 
-    private void StopFiring(EntityUid owner)
+    /// <summary>Stops firing. Combat mode stays on while <paramref name="leave"/> is off, as each toggle is networked.</summary>
+    private void StopFiring(EntityUid owner, NPCBlackboard blackboard, bool leave)
     {
-        if (_entManager.RemoveComponent<NPCRangedCombatComponent>(owner))
+        if (blackboard.TryGetValue<bool>(NoRotateKey, out var added, _entManager) && added)
+        {
+            _entManager.RemoveComponent<NoRotateOnMoveComponent>(owner);
+            blackboard.Remove<bool>(NoRotateKey);
+        }
+
+        // A magdump's wide aim and lack of any wait end with it.
+        if (leave && !Magdump && _aim.KeepFiring(owner))
+        {
+            blackboard.Remove<bool>(CombatKey);
+            return;
+        }
+
+        var stopped = _entManager.RemoveComponent<NPCRangedCombatComponent>(owner);
+        if (!leave)
+        {
+            if (stopped)
+                blackboard.SetValue(CombatKey, true);
+            return;
+        }
+
+        if (stopped || blackboard.TryGetValue<bool>(CombatKey, out var kept, _entManager) && kept)
             _entManager.System<SharedCombatModeSystem>().SetInCombatMode(owner, false);
+        blackboard.Remove<bool>(CombatKey);
     }
 
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
@@ -143,15 +191,36 @@ public sealed partial class MobFireMoveOperator : MobOperator, IHtnConditionalSh
             && senses.HostileVisible
             && armed)
         {
+            var fresh = !_entManager.HasComponent<NPCRangedCombatComponent>(owner);
             var ranged = _entManager.EnsureComponent<NPCRangedCombatComponent>(owner);
             ranged.Target = hostile;
             if (blackboard.TryGetValue<float>(NPCBlackboard.RotateSpeed, out var rotSpeed, _entManager))
                 ranged.RotationSpeed = new Angle(rotSpeed);
+
+            if (Magdump)
+            {
+                if (fresh)
+                    _combat.SelectFullAuto(owner);
+
+                // Set each tick, as the aim system adds a reaction wait to the delay when it engages.
+                ranged.ShootDelay = 0f;
+                ranged.AccuracyThreshold = MagdumpAccuracy;
+            }
+
+            // The aim turns it at its target, so its steps must not turn it back each tick: both turns are sent.
+            if (!_entManager.HasComponent<NoRotateOnMoveComponent>(owner))
+            {
+                _entManager.AddComponent<NoRotateOnMoveComponent>(owner);
+                blackboard.SetValue(NoRotateKey, true);
+            }
         }
         else if (!armed || senses == null || _timing.CurTime - senses.LastSeen > SightHold)
         {
-            StopFiring(owner);
+            StopFiring(owner, blackboard, !armed || senses?.Hostile == null);
         }
+
+        if (FollowHostile && senses != null)
+            Follow(owner, senses, steering);
 
         if (steering.Status == SteeringStatus.NoPath)
         {
@@ -163,6 +232,25 @@ public sealed partial class MobFireMoveOperator : MobOperator, IHtnConditionalSh
         }
 
         return steering.Status == SteeringStatus.InRange ? HTNOperatorStatus.Finished : HTNOperatorStatus.Continuing;
+    }
+
+    /// <summary>Turns the walk towards the hostile's place once it has moved far enough from the walk's end.</summary>
+    private void Follow(EntityUid owner, MobSensesComponent senses, NPCSteeringComponent steering)
+    {
+        if (senses.Hostile == null
+            || !senses.HostileVisible && _timing.CurTime - senses.LastSeen > senses.Intuition)
+            return;
+
+        var hostile = _ai.ToMap(senses.HostilePosition);
+        var end = _transform.ToMapCoordinates(steering.Coordinates);
+        if (hostile.MapId != end.MapId || (hostile.Position - end.Position).Length() <= FollowGap
+            || !_ai.IsInsideLeash(owner, _transform.GetGrid(senses.HostilePosition), hostile))
+            return;
+
+        // A new end drops the planned path, so steering finds its own way there.
+        _steering.Register(owner, senses.HostilePosition, steering);
+        if (_ai.Tracing)
+            _ai.TraceNote(owner, "move", $"follows hostile to {senses.HostilePosition}");
     }
 
     /// <summary>Keeps a cover point the mob found no way to out of its next picks.</summary>

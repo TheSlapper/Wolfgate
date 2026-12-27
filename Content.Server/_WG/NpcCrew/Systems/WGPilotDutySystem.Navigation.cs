@@ -282,6 +282,12 @@ public sealed partial class WGPilotDutySystem
             steerer.Status = ShipSteeringStatus.InRange;
             return;
         }
+        if (duty.Orders is WGPilotOrder.GoTo or WGPilotOrder.Follow or WGPilotOrder.Loiter && WaitsForCrew(grid))
+        {
+            args.Input = new ShuttleInput(Vector2.Zero, 0f, 1f);
+            steerer.Status = ShipSteeringStatus.Moving;
+            return;
+        }
         if (duty.Orders == WGPilotOrder.Hold && duty.HoldPosition is { } anchor && anchor.IsValid(EntityManager))
         {
             var held = _transform.ToMapCoordinates(anchor);
@@ -356,8 +362,16 @@ public sealed partial class WGPilotDutySystem
 
         // Native arrival thresholds do not limit transit speed. Feed the mover its actual cruise ceiling.
         var maximumSpeed = speed + targetVelocity.Length();
+        // A hand of its crew out in open space can still catch it up, fight or not.
+        if (CrewOutsideCap(grid) is { } outside)
+            maximumSpeed = MathF.Min(maximumSpeed, outside);
         if (body.LinearVelocity.Length() > maximumSpeed + limits.SpeedTolerance)
-            input = new ShuttleInput(Vector2.Zero, input.Rotation, 1f);
+        {
+            // Brakes do nothing on a side with no engines left, so thrust that slows the ship is kept.
+            var velocity = (-_transform.GetWorldRotation(grid)).RotateVec(body.LinearVelocity);
+            var slows = duty.Orders != WGPilotOrder.Dock && Vector2.Dot(input.Strafe, velocity) < 0f;
+            input = new ShuttleInput(slows ? input.Strafe : Vector2.Zero, input.Rotation, 1f);
+        }
         args.SetMaxVelocity = float.IsFinite(maximumSpeed) ? maximumSpeed : null;
         var handling = (TryComp<WGCrewComponent>(ent, out var pilotCrew) ? WGCrewSkills.Of(pilotCrew) : WGCrewSkills.Of(WGCrewSkill.Veteran)).Handling;
         args.AccelMul *= input.Brakes > 0f ? 1f : limits.ThrustMultiplier * handling;

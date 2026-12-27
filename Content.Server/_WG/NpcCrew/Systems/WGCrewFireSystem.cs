@@ -19,6 +19,10 @@ using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Nutrition.Components;
 using Content.Shared.Nutrition.EntitySystems;
+using Content.Server.Power.Components;
+using Content.Server.Shuttles.Components;
+using Content.Shared._Mono.FireControl;
+using Content.Shared.Power.Components;
 using Robust.Shared.Configuration;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -58,6 +62,7 @@ public sealed partial class WGCrewFireSystem : EntitySystem, IMobJob
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private WGCrewPlannerSystem _planner = default!;
     [Dependency] private WGCrewSystem _crew = default!;
+    [Dependency] private WGCrewNumobSystem _crewNumob = default!;
     [Dependency] private WGCrewWeaponSystem _weapons = default!;
     [Dependency] private WGDormancySystem _dormancy = default!;
     [Dependency] private FlammableSystem _flammable = default!;
@@ -82,8 +87,8 @@ public sealed partial class WGCrewFireSystem : EntitySystem, IMobJob
     private readonly Dictionary<EntityUid, (EntityUid Extinguisher, EntityUid Origin)> _owed = new();
     private readonly List<EntityUid> _owedScratch = new();
 
-    /// <summary>Burning tiles a fire fighter could not reach, and until when it leaves each.</summary>
-    private readonly Dictionary<(EntityUid Mob, EntityUid Grid, Vector2i Tile), TimeSpan> _skipped = new();
+    /// <summary>Burning tiles a fire fighter could not reach, and until when the whole crew leaves each.</summary>
+    private readonly Dictionary<(EntityUid Grid, Vector2i Tile), TimeSpan> _skipped = new();
 
     private readonly List<EntityUid> _burning = new();
     private readonly List<Vector2i> _hot = new();
@@ -105,7 +110,7 @@ public sealed partial class WGCrewFireSystem : EntitySystem, IMobJob
     private readonly List<EntityUid> _staleFires = new();
     private GameTick _firesTick;
     private readonly List<(EntityUid Mob, FireJob Job)> _scratch = new();
-    private readonly List<(EntityUid, EntityUid, Vector2i)> _expired = new();
+    private readonly List<(EntityUid, Vector2i)> _expired = new();
     private float _sweep;
     private int _shipsPerSweep;
     private float _timer;
@@ -155,14 +160,14 @@ public sealed partial class WGCrewFireSystem : EntitySystem, IMobJob
             EndJob(ent, job, "player");
     }
 
-    /// <summary>
-    /// A fire fighter choosing or fetching an extinguisher may cross a tile fire and its heat and smoke, and one
-    /// spraying may stand in the heat and smoke at the fire's edge. A crewman on fire braves nothing and gets out first.
-    /// </summary>
+    /// <summary>Lets a fire fighter at work, or a fit pilot or gunner at its console, stay in heat and smoke.</summary>
     private void OnBravesFire(Entity<WGCrewFireFighterComponent> ent, ref MobBravesFireEvent args)
     {
         if (TryComp<FlammableComponent>(ent, out var flammable) && flammable.OnFire)
             return;
+
+        if (TryComp<WGCrewComponent>(ent, out var crew) && _crewNumob.KeepsConsole((ent, crew)))
+            args.Smoke = true;
 
         var stage = Stage(ent);
         if (_choosing == ent.Owner || stage == WGCrewFireStage.Fetch)
@@ -310,6 +315,13 @@ public sealed partial class WGCrewFireSystem : EntitySystem, IMobJob
             _items.RejectUnreachable(mob, job.Extinguisher);
 
         Defer(mob, job, failure);
+    }
+
+    /// <summary>Gives up the extinguisher when the walk to it gets stuck, so it is not held claimed.</summary>
+    void IMobJob.GoalEnded(EntityUid mob, MobJobEnd end)
+    {
+        if (end == MobJobEnd.Failed && _jobs.TryGetValue(mob, out var job) && Stage(mob) == WGCrewFireStage.Fetch)
+            Defer(mob, job, MobJobFailure.Blocked);
     }
 
     public override void Update(float frameTime)
@@ -549,12 +561,42 @@ public sealed partial class WGCrewFireSystem : EntitySystem, IMobJob
     private bool FillHot(EntityUid grid)
     {
         _hot.Clear();
+        _vitalHot.Clear();
         RefreshFires();
         if (_fires.TryGetValue(grid, out var tiles))
             _hot.AddRange(tiles);
 
+        if (_hot.Count > 0 && TryComp<MapGridComponent>(grid, out var hull))
+        {
+            foreach (var hot in _hot)
+            {
+                var anchored = _maps.GetAnchoredEntities(grid, hull, hot);
+                while (anchored.MoveNext(out var uid))
+                {
+                    if (!VitalMachine(uid.Value))
+                        continue;
+                    _vitalHot.Add(hot);
+                    break;
+                }
+            }
+        }
+
         return _hot.Count > 0;
     }
+
+    /// <summary>Whether a machine the ship is lost without stands there. Its fire is put out first.</summary>
+    private bool VitalMachine(EntityUid uid)
+    {
+        return HasComp<PowerSupplierComponent>(uid) || HasComp<PowerNetworkBatteryComponent>(uid)
+               || HasComp<ThrusterComponent>(uid)
+               || HasComp<ShuttleConsoleComponent>(uid) || HasComp<FireControlConsoleComponent>(uid);
+    }
+
+    /// <summary>How much nearer a burning tile under a vital machine counts, squared: it is put out first.</summary>
+    private const float VitalPull = 0.1f;
+
+    /// <summary>Burning tiles of <see cref="_hot"/> under a vital machine.</summary>
+    private readonly HashSet<Vector2i> _vitalHot = new();
 
     /// <summary>Whether the tile still burns: something on fire there that an extinguisher puts out.</summary>
     private bool Burning(EntityUid grid, Vector2i tile)
@@ -645,8 +687,10 @@ public sealed partial class WGCrewFireSystem : EntitySystem, IMobJob
         foreach (var hot in _hot)
         {
             var distance = (_maps.GridTileToLocal(grid, gridComp, hot).Position - at).LengthSquared();
+            if (_vitalHot.Contains(hot))
+                distance *= VitalPull;
             if (distance >= nearest && distance >= nearestCrowded
-                || _skipped.TryGetValue((mob.Owner, grid, hot), out var until) && now < until)
+                || _skipped.TryGetValue((grid, hot), out var until) && now < until)
                 continue;
 
             if (OnFire(mob.Owner, grid, hot, mob.Comp.FireSpan) >= Cap(mob.Comp, hot))
@@ -906,6 +950,13 @@ public sealed partial class WGCrewFireSystem : EntitySystem, IMobJob
                 continue;
             }
 
+            // One put on a console it leaves fires to, such as a new pilot, lets its extinguisher go at once.
+            if (TryComp<WGCrewComponent>(mob, out var crew) && comp.SkipDuties.Contains(crew.Duty))
+            {
+                EndJob(mob, job, $"duty {crew.Duty}");
+                continue;
+            }
+
             // Burning pauses the job: it keeps the extinguisher, rolls it out, then goes on, up to its limit.
             if (Alight(mob))
             {
@@ -956,11 +1007,11 @@ public sealed partial class WGCrewFireSystem : EntitySystem, IMobJob
             Defer(mob, job, MobJobFailure.Stalled);
     }
 
-    /// <summary>Moves the fire fighter to the nearest tile still burning, or ends its part with the fire out.</summary>
+    /// <summary>Moves the fire fighter to the nearest tile still burning, or ends its part.</summary>
     private void Retarget(EntityUid mob, FireJob job, WGCrewFireFighterComponent comp)
     {
-        if (TryComp<MapGridComponent>(job.Grid, out var grid) && FillHot(job.Grid)
-            && PickTile((mob, comp), job.Grid, grid, Transform(mob), out var tile, crowded: true))
+        var burning = TryComp<MapGridComponent>(job.Grid, out var grid) && FillHot(job.Grid);
+        if (burning && PickTile((mob, comp), job.Grid, grid!, Transform(mob), out var tile, crowded: true))
         {
             job.Tile = tile;
             job.Revision = ++_nextId;
@@ -968,7 +1019,7 @@ public sealed partial class WGCrewFireSystem : EntitySystem, IMobJob
             return;
         }
 
-        Done(mob, job, comp, "out");
+        Done(mob, job, comp, burning ? "no burning tile in reach" : "out");
     }
 
     /// <summary>The fire is out or its extinguisher is spent: it puts one from a wall cabinet back, else ends.</summary>
@@ -1014,11 +1065,17 @@ public sealed partial class WGCrewFireSystem : EntitySystem, IMobJob
                     _errands.Reject(source, CompOrNull<WGCrewFireFighterComponent>(mob)?.NoPathSkip ?? cooldown);
                 break;
             case WGCrewFireStage.Spray:
-                _skipped[(mob, job.Grid, job.Tile)] = _timing.CurTime + cooldown;
+                _skipped[(job.Grid, job.Tile)] = _timing.CurTime + cooldown;
                 // With the extinguisher in hand it tries another burning tile, or puts it back when none is left.
                 if (TryComp<WGCrewFireFighterComponent>(mob, out var comp))
                 {
-                    _numob.TraceNote(mob, TraceKind, $"tile {job.Tile} unreachable {failure}, next");
+                    if (_numob.Tracing && TryComp<MapGridComponent>(job.Grid, out var hull))
+                    {
+                        var off = (_maps.GridTileToLocal(job.Grid, hull, job.Tile).Position
+                                   - _transform.WithEntityId(Transform(mob).Coordinates, job.Grid).Position).Length();
+                        _numob.TraceNote(mob, TraceKind, $"tile {job.Tile} unreachable {failure}, stopped {off:0.0} m off, "
+                            + $"spray reach {job.StandRange:0.0}, next");
+                    }
                     Retarget(mob, job, comp);
                     return;
                 }

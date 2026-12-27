@@ -14,6 +14,7 @@ public sealed partial class MobSitOperator : MobOperator
 
     [Dependency] private IEntityManager _entManager = default!;
     private SharedBuckleSystem _buckle = default!;
+    private MobErrandSystem _errands = default!;
     private SharedInteractionSystem _interaction = default!;
     private SharedTransformSystem _transform = default!;
 
@@ -25,10 +26,15 @@ public sealed partial class MobSitOperator : MobOperator
     [DataField]
     public float Reach = 1.5f;
 
+    /// <summary>How long the mob leaves a seat it could not sit on.</summary>
+    [DataField]
+    public TimeSpan Reject = TimeSpan.FromMinutes(1);
+
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
         _buckle = sysManager.GetEntitySystem<SharedBuckleSystem>();
+        _errands = sysManager.GetEntitySystem<MobErrandSystem>();
         _interaction = sysManager.GetEntitySystem<SharedInteractionSystem>();
         _transform = sysManager.GetEntitySystem<SharedTransformSystem>();
     }
@@ -48,11 +54,17 @@ public sealed partial class MobSitOperator : MobOperator
 
         // Planned earlier: someone may have sat down since.
         if (strap.BuckledEntities.Count > 0 || !_interaction.InRangeUnobstructed(owner, seat, Reach))
+        {
+            _errands.Reject(owner, seat, Reject);
             return HTNOperatorStatus.Failed;
+        }
 
         _transform.SetCoordinates(owner, _entManager.GetComponent<TransformComponent>(seat).Coordinates);
         if (!_buckle.TryBuckle(owner, owner, seat, popup: false))
+        {
+            _errands.Reject(owner, seat, Reject);
             return HTNOperatorStatus.Failed;
+        }
 
         blackboard.SetValue(SatKey, seat);
         return HTNOperatorStatus.Finished;

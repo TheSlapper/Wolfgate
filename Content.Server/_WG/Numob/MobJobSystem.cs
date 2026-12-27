@@ -165,6 +165,7 @@ public sealed partial class MobJobSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private MobWarySystem _wary = default!;
     [Dependency] private MobMoraleSystem _morale = default!;
+    [Dependency] private MobMotiveSystem _motives = default!;
 
     /// <summary>The step of a job with nothing under way.</summary>
     public const string Idle = "None";
@@ -421,7 +422,8 @@ public sealed partial class MobJobSystem : EntitySystem
     /// </summary>
     private float Score(EntityUid mob, IMobJob job, MobDrivesComponent drives)
     {
-        var score = job.Priority * MathF.Max(0f, job.Urgency(mob)) * drives.Drives.GetValueOrDefault(job.JobName, 1f);
+        var score = job.Priority * MathF.Max(0f, job.Urgency(mob)) * drives.Drives.GetValueOrDefault(job.JobName, 1f)
+            * _motives.JobWeight(mob, job.JobName);
         if (_failures.TryGetValue((mob, job.JobName), out var failed))
         {
             if (_timing.CurTime >= failed.Until)

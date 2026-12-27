@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Numerics;
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.Numob;
 using Content.Server._WG.ShipTactics;
 using Content.Server.Shuttles.Systems;
 using Content.Shared._Mono.Company;
@@ -19,12 +20,14 @@ namespace Content.Server._WG.NpcCrew.Systems;
 /// Clean shots: a gun holds its fire while a ship that is not hostile to its crew lies between it and its target, a
 /// bystander or a friend, rather than put rounds through it; nor while one lies past the target in the line of a miss,
 /// or near enough the aim point to be caught in the blast. Ships on its own side get a wider berth
-/// (<see cref="WGFireLine"/>), measured afresh each time the guns are laid. Companies with reckless fire in their
-/// standing shoot through any stranger in the way, but not through their own.
+/// (<see cref="WGFireLine"/>), measured afresh each time the guns are laid. Pieces broken off a hostile ship with nobody
+/// alive on them are not spared. Companies with reckless fire in their standing shoot through any stranger in the way,
+/// but not through their own.
 /// </summary>
 public sealed partial class WGGunnerDutySystem
 {
     [Dependency] private IPrototypeManager _prototypes = default!;
+    [Dependency] private MobWreckSystem _wrecks = default!;
 
     /// <summary>How long a gun's clear or fouled line is trusted before it is looked at again.</summary>
     private static readonly TimeSpan LineInterval = TimeSpan.FromSeconds(0.5);
@@ -210,9 +213,13 @@ public sealed partial class WGGunnerDutySystem
         return true;
     }
 
-    /// <summary>Whether a crew may put rounds into a ship: one it is fighting, set on or warning off as hostile.</summary>
+    /// <summary>Whether a crew may put rounds into a ship: one it fights, is set on or warns off, or a crewless piece broken off one.</summary>
     private bool Hostile(EntityUid grid, string group, EntityUid other)
     {
+        if (_wrecks.PieceOf(other) is { } ship && !_wrecks.Manned(other)
+            && (TerminatingOrDeleted(ship) || ship != grid && Hostile(grid, group, ship)))
+            return true;
+
         return !_spared.HoldsFireOn(grid, other)
                && (_objectives.IsAttackTarget(grid, group, other) || _alerts.IsHostileShip(grid, group, other)
                    || _security.IsHostileDockingTarget(grid, group, other));

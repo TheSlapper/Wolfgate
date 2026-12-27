@@ -1,0 +1,48 @@
+- type: mobMotive
+  id: WGMotiveHumanoid
+  purpose:
+    kind: Survive
+    stranded: [ ReturnHome, SeekShelter, Signal ]
+  values:
+    Health: { weight: 2, want: 0.8, enough: 0.95 }
+    Hunger: { weight: 0.5, want: 0.7, enough: 0.85 }
+    Thirst: { weight: 0.5, want: 0.7, enough: 0.85 }
+    Allies: { weight: 1 }
+
+- type: mobMotive
+  id: WGMotiveGuard
+  parent: WGMotiveHumanoid
+  purpose:
+    kind: Guard
+    stranded: [ ReturnHome, SeekShelter, Signal ]
+  refuses:
+    Cuffed: BreakFree
+    Dragged: BreakFree
+    Stripped: Fight
+
+- type: mobMotive
+  id: WGMotiveRaider
+  parent: WGMotiveHumanoid
+  purpose:
+    kind: Raid
+    stranded: [ ReturnHome, SeekShelter, Signal ]
+  values:
+    Loot: { weight: 1.5 }
+  refuses:
+    Cuffed: BreakFree
+    Dragged: BreakFree
+    Stripped: Fight
+
+- type: mobMotive
+  id: WGMotiveCrew
+  parent: WGMotiveHumanoid
+  purpose:
+    kind: Crew
+    stranded: [ ReturnHome, SeekShelter, Signal ]
+  values:
+    Allies: { weight: 1.5 }
+    Ship: { weight: 2 }
+  refuses:
+    Cuffed: BreakFree
+    Dragged: BreakFree
+    Stripped: Fight

@@ -55,4 +55,19 @@ public sealed partial class NPCSteeringSystem
         }
         return false;
     }
+
+    /// <summary>Whether nothing but open doors is left where a numob's path leads through a door.</summary>
+    private bool StandsOpen(EntityUid uid, List<EntityUid> obstacles)
+    {
+        if (!HasComp<NumobComponent>(uid))
+            return false;
+
+        foreach (var obstacle in obstacles)
+        {
+            if (!TryComp<DoorComponent>(obstacle, out var door) || door.State != DoorState.Open)
+                return false;
+        }
+
+        return true;
+    }
 }

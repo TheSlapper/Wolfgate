@@ -186,7 +186,8 @@ public sealed partial class MobSensesSystem
         var own = _transform.GetMapCoordinates(uid);
         var nearest = senses.GlanceRange;
         _glanced.Clear();
-        _lookup.GetEntitiesInRange(own, senses.GlanceRange, _glanced);
+        // Uncontained, as walking every container in range is most of a lookup's cost.
+        _lookup.GetEntitiesInRange(own, senses.GlanceRange, _glanced, LookupFlags.Uncontained);
         foreach (var other in _glanced)
         {
             if (other.Owner == uid || !_mobState.IsAlive(other, other.Comp))
@@ -227,6 +228,7 @@ public sealed partial class MobSensesSystem
 
         var now = _timing.CurTime;
         senses.NextGlance = now + TimeSpan.FromSeconds(_random.NextFloat(senses.GlanceMin, senses.GlanceMax));
+        senses.LastGlance = now;
         if (follow)
             return;
 
@@ -238,6 +240,9 @@ public sealed partial class MobSensesSystem
         foreach (var ally in _listeners)
         {
             if (ally.Owner == uid || ally.Comp.GlanceMax <= 0f || !_ai.IsAlly(uid, ally.Owner))
+                continue;
+
+            if (ally.Comp.LastGlance > TimeSpan.Zero && now - ally.Comp.LastGlance < TimeSpan.FromSeconds(ally.Comp.GlanceMin))
                 continue;
 
             var soon = now + TimeSpan.FromSeconds(_random.NextFloat(ally.Comp.CalloutDelayMin, ally.Comp.CalloutDelayMax));

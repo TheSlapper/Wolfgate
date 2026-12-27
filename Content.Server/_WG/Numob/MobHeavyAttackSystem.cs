@@ -3,7 +3,6 @@ using Content.Server.NPC.Systems;
 using Content.Server.Weapons.Melee;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage;
-using Content.Shared.Interaction;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.NPC.Systems;
 using Content.Shared.NPC;
@@ -24,7 +23,6 @@ public sealed partial class MobHeavyAttackSystem : EntitySystem
     [Dependency] private MeleeWeaponSystem _melee = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private NpcFactionSystem _faction = default!;
-    [Dependency] private RotateToFaceSystem _rotate = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private WGMeleeCombatSystem _combat = default!;
 
@@ -181,7 +179,7 @@ public sealed partial class MobHeavyAttackSystem : EntitySystem
             var position = _transform.GetWorldPosition(xform);
             var toTarget = _transform.GetWorldPosition(target) - position;
             if (toTarget.LengthSquared() > 1e-6f)
-                _rotate.TryFaceAngle(uid, toTarget.ToWorldAngle(), xform);
+                _ai.Face(uid, toTarget.ToWorldAngle(), xform);
 
             if (heavy.FeintAt != TimeSpan.Zero)
             {

@@ -40,12 +40,15 @@ public sealed partial class MobCoverSystem : EntitySystem
     private const int SweepAt = 64;
     private const int BlockSize = 3;
 
-    /// <summary>Most line-of-fire answers kept in one tick before the cache starts over.</summary>
+    /// <summary>Most line-of-fire answers kept before the cache starts over.</summary>
     private const int ExposedCap = 16384;
+
+    /// <summary>Ticks a line-of-fire answer stands for. A door or wall that changes is seen that much later.</summary>
+    private const uint ExposedTicks = 4;
 
     private readonly Dictionary<(EntityUid Grid, Vector2i Block), (float Count, TimeSpan At)> _danger = new();
 
-    /// <summary>This tick's line-of-fire answers, so mobs searching against the same threat share their rays.</summary>
+    /// <summary>Recent line-of-fire answers, so mobs searching against the same threat share their rays.</summary>
     private readonly Dictionary<(MapId Map, Vector2 From, Vector2 To, bool Beams), bool> _exposed = new();
 
     private GameTick _exposedTick;
@@ -114,9 +117,10 @@ public sealed partial class MobCoverSystem : EntitySystem
         if (range > SharedInteractionSystem.MaxRaycastRange)
             return false;
 
-        if (_timing.CurTick != _exposedTick || _exposed.Count >= ExposedCap)
+        var tick = _timing.CurTick;
+        if (tick < _exposedTick || tick.Value - _exposedTick.Value >= ExposedTicks || _exposed.Count >= ExposedCap)
         {
-            _exposedTick = _timing.CurTick;
+            _exposedTick = tick;
             _exposed.Clear();
         }
 

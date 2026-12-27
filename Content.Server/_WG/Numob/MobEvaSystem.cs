@@ -227,6 +227,13 @@ public sealed partial class MobEvaSystem : EntitySystem
         if (!HasSealedKit(mob, ent.Comp, out var tank, out var gas))
             return false;
 
+        if (!Sealed(mob, "head"))
+        {
+            _gear.RaiseHelmet(mob);
+            if (!Sealed(mob, "head"))
+                return false;
+        }
+
         if (!gas.IsConnected)
         {
             ent.Comp.ConnectedBy = by;
@@ -256,7 +263,7 @@ public sealed partial class MobEvaSystem : EntitySystem
     {
         tank = default;
         gas = default!;
-        return Sealed(mob, "outerClothing") && Sealed(mob, "head")
+        return Sealed(mob, "outerClothing") && (Sealed(mob, "head") || _gear.HelmetStowed(mob))
                && TryGetWornTank(mob, eva, out tank, out gas) && gas.Air.Pressure > eva.ReservePressure
                && IsBreathable(mob, gas.Air, Atmospherics.OneAtmosphere);
     }
@@ -342,8 +349,7 @@ public sealed partial class MobEvaSystem : EntitySystem
     private void TryReplaceLowTank(Entity<MobEvaComponent> ent)
     {
         var (mob, eva) = ent;
-        if (!_inventory.TryGetSlotEntity(mob, eva.TankSlot, out var old)
-            || !TryComp<GasTankComponent>(old, out var oldGas) || oldGas.Air.Pressure > eva.ReservePressure)
+        if (!TryGetWornTank(mob, eva, out var old, out var oldGas) || oldGas.Air.Pressure > eva.ReservePressure)
             return;
 
         var now = _timing.CurTime;
@@ -377,14 +383,45 @@ public sealed partial class MobEvaSystem : EntitySystem
         SwapTo(ent, replacement);
     }
 
+    /// <summary>Puts a mob about to walk into bad air on a tank it carries. True when its internals work only now.</summary>
+    public bool BreatheFromTank(EntityUid mob)
+    {
+        if (!HasComp<RespiratorComponent>(mob) || _internals.AreInternalsWorking(mob))
+            return false;
+
+        var eva = CompOrNull<MobEvaComponent>(mob);
+        if (eva == null || !Ready((mob, eva)))
+        {
+            if (eva != null)
+                eva.ConnectedBy = nameof(BreatheFromTank);
+            ConnectAnyTank(mob);
+            if (!_internals.AreInternalsWorking(mob))
+                return false;
+        }
+
+        if (eva != null)
+            eva.PreparedUntil = _timing.CurTime + eva.KeepOn;
+        return true;
+    }
+
     /// <summary>
     /// Puts a mob in bad air on a tank it carries that holds gas it can breathe, when it has no full suit to be ready
     /// in. A tank of anything else, or one connected elsewhere, is passed over for the next.
     /// </summary>
     public void ConnectAnyTank(EntityUid mob, InternalsComponent? internals = null)
     {
-        if (!Resolve(mob, ref internals, false) || internals.GasTankEntity != null || internals.BreathTools.Count == 0)
+        if (!Resolve(mob, ref internals, false) || internals.GasTankEntity != null)
             return;
+
+        if (internals.BreathTools.Count == 0)
+        {
+            _gear.RaiseHelmet(mob);
+            if (internals.BreathTools.Count == 0)
+                return;
+
+            if (_ai.Tracing)
+                _ai.TraceNote(mob, "eva", "puts its suit helmet up to breathe from its tank");
+        }
 
         var breath = Breath(mob);
         foreach (var item in _inventory.GetHandOrInventoryEntities(mob))

@@ -21,6 +21,7 @@ public sealed partial class MobSupplySystem : EntitySystem
     private static readonly TimeSpan ListAge = TimeSpan.FromSeconds(30);
 
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private MobWreckSystem _wrecks = default!;
 
     private readonly Dictionary<EntityUid, (List<EntityUid> Points, TimeSpan Until)> _grids = new();
     private readonly List<EntityUid> _gone = new();
@@ -76,10 +77,11 @@ public sealed partial class MobSupplySystem : EntitySystem
         return points;
     }
 
-    /// <summary>Whether the entity is a storage or a wall cabinet standing on a grid.</summary>
+    /// <summary>Whether the entity is a storage or a wall cabinet standing on a grid, or a storage adrift.</summary>
     public bool IsPoint(EntityUid uid, TransformComponent? xform = null)
     {
-        if (!Resolve(uid, ref xform, false) || !HasComp<MapGridComponent>(xform.ParentUid))
+        if (!Resolve(uid, ref xform, false)
+            || !HasComp<MapGridComponent>(xform.ParentUid) && !HasComp<MapComponent>(xform.ParentUid))
             return false;
 
         return HasComp<EntityStorageComponent>(uid)
@@ -87,14 +89,16 @@ public sealed partial class MobSupplySystem : EntitySystem
     }
 
     /// <summary>
-    /// Whether the mob may take from the storage: it is unlocked, or it stands on the mob's home grid.
+    /// Whether the mob may take from the storage: it is unlocked, or it stands on the mob's home grid or a piece
+    /// broken off it.
     /// </summary>
     public bool MayUse(EntityUid mob, EntityUid point)
     {
         return !IsLocked(point)
             || TryComp<MobLeashComponent>(mob, out var leash)
-            && leash.HomeGrid != null
-            && leash.HomeGrid == Transform(point).GridUid;
+            && leash.HomeGrid is { } home
+            && Transform(point).GridUid is { } grid
+            && (grid == home || _wrecks.PieceOf(grid) == home);
     }
 
     /// <summary>Whether the storage has a lock that is locked.</summary>

@@ -81,7 +81,9 @@ public sealed partial class MobSensesSystem
         }
 
         _airlocks.Clear();
-        _lookup.GetEntitiesInRange(own, DoorLookRange, _airlocks);
+        // Static flags only, as the default lookup also walks moving bodies and container contents.
+        _lookup.GetEntitiesInRange(own, DoorLookRange, _airlocks,
+            LookupFlags.Static | LookupFlags.Sundries | LookupFlags.Sensors);
         foreach (var airlock in _airlocks)
         {
             var xform = Transform(airlock);

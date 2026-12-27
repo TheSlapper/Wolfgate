@@ -7,6 +7,7 @@ namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators;
 [NumobRequires]
 public sealed partial class MobDrawWeaponOperator : MobOperator
 {
+    private MobAimSystem _aim = default!;
     private MobInventorySystem _inventory = default!;
     private MobSensesSystem _senses = default!;
 
@@ -14,7 +15,7 @@ public sealed partial class MobDrawWeaponOperator : MobOperator
     [DataField]
     public bool Ready;
 
-    /// <summary>Fails when no weapon came out.</summary>
+    /// <summary>Fails when no weapon came out. A gun that did fires at once, before the fight is planned.</summary>
     [DataField]
     public bool Require;
 
@@ -28,6 +29,7 @@ public sealed partial class MobDrawWeaponOperator : MobOperator
     public override void Initialize(IEntitySystemManager sysManager)
     {
         base.Initialize(sysManager);
+        _aim = sysManager.GetEntitySystem<MobAimSystem>();
         _inventory = sysManager.GetEntitySystem<MobInventorySystem>();
         _senses = sysManager.GetEntitySystem<MobSensesSystem>();
     }
@@ -41,6 +43,8 @@ public sealed partial class MobDrawWeaponOperator : MobOperator
         var drawn = _inventory.TryDraw(owner);
         if (drawn && Ready)
             _inventory.TryReady(owner);
+        if (drawn && Require)
+            _aim.KeepFiring(owner);
         return drawn || !Require ? HTNOperatorStatus.Finished : HTNOperatorStatus.Failed;
     }
 }

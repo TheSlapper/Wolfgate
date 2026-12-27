@@ -4,6 +4,7 @@ using Content.Shared.Atmos.Components;
 using Content.Shared.Atmos.Piping.Unary.Components;
 using Content.Shared.Inventory;
 using Content.Shared.Maps;
+using Content.Shared.Mobs.Components;
 using Content.Shared.Physics;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
@@ -21,6 +22,9 @@ public sealed partial class MobEvaSystem : IMobJob
 {
     [Dependency] private SharedContainerSystem _container = default!;
     [Dependency] private MobErrandSystem _errands = default!;
+    [Dependency] private MobEvaGearSystem _gear = default!;
+    [Dependency] private MobItemUseSystem _items = default!;
+    [Dependency] private MobSupplySystem _supply = default!;
     [Dependency] private MobJobSystem _jobs = default!;
     [Dependency] private MobPlacesSystem _places = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
@@ -33,6 +37,9 @@ public sealed partial class MobEvaSystem : IMobJob
 
     /// <summary>How close a mob walks to a spare tank or an air supply to use it.</summary>
     private const float UseRange = 1f;
+
+    /// <summary>How deep a spare tank may lie in a storage: in it, or in a bag in it.</summary>
+    private const int StoredDepth = 2;
 
     private readonly HashSet<Entity<GasTankComponent>> _looseTanks = new();
 
@@ -141,12 +148,12 @@ public sealed partial class MobEvaSystem : IMobJob
         {
             // A tank someone picked up, or a supply taken away, is no longer there to walk to.
             if (TerminatingOrDeleted(source) || Transform(source).GridUid == null
-                || eva.Errand == MobEvaStage.Spare && (_container.IsEntityInContainer(source)
+                || eva.Errand == MobEvaStage.Spare && (_container.IsEntityInContainer(source) && SpareHolder(source) == null
                     || !_errands.Owns(ent, source, MobClaimPurpose.None, eva.ErrandRevision))
                 || eva.Errand == MobEvaStage.Refill && !HasComp<GasCanisterComponent>(source))
                 return false;
 
-            goal = Transform(source).Coordinates;
+            goal = Transform(SpareHolder(source) ?? source).Coordinates;
             return true;
         }
 
@@ -164,10 +171,7 @@ public sealed partial class MobEvaSystem : IMobJob
             EndErrand(ent);
     }
 
-    /// <summary>
-    /// Sends the mob to the nearest loose tank it could swap its run-down one for, lying in air it can breathe on its
-    /// grid. A walk to an air supply already under way stands. False when there is none.
-    /// </summary>
+    /// <summary>Sends the mob to the nearest spare tank on its grid, loose or stored. False when there is none.</summary>
     public bool SeekSpare(EntityUid mob)
     {
         if (!TryComp<MobEvaComponent>(mob, out var eva) || eva.Errand is MobEvaStage.Refill or MobEvaStage.Spare)
@@ -199,6 +203,27 @@ public sealed partial class MobEvaSystem : IMobJob
             best = tank;
             distance = squared;
         }
+
+        foreach (var point in _supply.GetPoints(grid.Owner))
+        {
+            if (!TryComp(point, out TransformComponent? pointXform)
+                || pointXform.GridUid != grid.Owner
+                || !_supply.IsPoint(point, pointXform)
+                || !_supply.MayUse(mob, point))
+                continue;
+
+            var squared = (_transform.GetWorldPosition(pointXform) - here).LengthSquared();
+            if (squared >= distance
+                || !SafeTile(breath, grid, map, _maps.TileIndicesFor(grid.Owner, grid.Comp, pointXform.Coordinates), 0.1f)
+                || StoredSpare(mob, eva, point, StoredDepth) is not { } stored)
+                continue;
+
+            best = stored;
+            distance = squared;
+        }
+
+        if (_ai.Tracing && best is { } picked && SpareHolder(picked) is { } holder)
+            _ai.TraceNote(mob, "eva", $"seeks spare {ToPrettyString(picked)} stored in {ToPrettyString(holder)}");
 
         if (best is not { } found || !_errands.TryClaim(mob, found, MobClaimPurpose.None,
                 time: eva.ErrandTime, revision: eva.ErrandRevision + 1))
@@ -321,28 +346,105 @@ public sealed partial class MobEvaSystem : IMobJob
         eva.ErrandRevision++;
     }
 
-    /// <summary>Takes the spare tank off the floor into the suit's tank slot, putting the old one down, once in reach.</summary>
+    /// <summary>A tank the mob may take as its spare from inside the storage, if it holds one.</summary>
+    private EntityUid? StoredSpare(EntityUid mob, MobEvaComponent eva, EntityUid storage, int depth)
+    {
+        if (!TryComp<ContainerManagerComponent>(storage, out var manager))
+            return null;
+
+        foreach (var container in _container.GetAllContainers(storage, manager))
+        {
+            foreach (var item in container.ContainedEntities)
+            {
+                if (TryComp<GasTankComponent>(item, out var gas))
+                {
+                    if (IsSpareFor(mob, eva, item, gas))
+                        return item;
+                }
+                // What someone inside the storage wears is theirs.
+                else if (depth > 1 && !HasComp<MobStateComponent>(item)
+                         && StoredSpare(mob, eva, item, depth - 1) is { } inner)
+                {
+                    return inner;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The storage on a grid that holds the tank, however deep. None for a loose or carried tank.</summary>
+    private EntityUid? SpareHolder(EntityUid tank)
+    {
+        return _container.TryGetOuterContainer(tank, Transform(tank), out var outer) && _supply.IsPoint(outer.Owner)
+            ? outer.Owner
+            : null;
+    }
+
+    /// <summary>Swaps the worn tank for the spare, taken off the floor or out of its storage, once in reach.</summary>
     private bool SwapTo(Entity<MobEvaComponent> ent, EntityUid spare)
     {
         var (mob, eva) = ent;
-        if (TerminatingOrDeleted(spare) || _container.IsEntityInContainer(spare)
-            || !TryComp<GasTankComponent>(spare, out var gas) || !IsUsableSpare(spare, gas, eva.ReservePressure, mob)
-            || !_interaction.InRangeUnobstructed(mob, spare))
+        if (TerminatingOrDeleted(spare)
+            || !TryComp<GasTankComponent>(spare, out var gas) || !IsUsableSpare(spare, gas, eva.ReservePressure, mob))
             return false;
 
-        if (_inventory.TryGetSlotEntity(mob, eva.TankSlot, out var old))
+        if (_container.IsEntityInContainer(spare))
         {
-            if (TryComp<GasTankComponent>(old, out var oldGas) && oldGas.IsConnected)
-                _tanks.DisconnectFromInternals((old.Value, oldGas), mob);
-            if (!_inventory.TryUnequip(mob, eva.TankSlot, silent: true))
+            if (SpareHolder(spare) is not { } holder
+                || !_interaction.InRangeUnobstructed(mob, holder)
+                || !_items.TryTake(mob, spare))
                 return false;
         }
+        else if (!_interaction.InRangeUnobstructed(mob, spare))
+        {
+            return false;
+        }
 
-        if (_inventory.TryEquip(mob, spare, eva.TankSlot, silent: true))
+        var slot = eva.TankSlot;
+        EntityUid? old = null;
+        if (TryGetWornTank(mob, eva, out var worn, out var oldGas))
+        {
+            if (!_inventory.TryGetContainingSlot(worn, out var wornSlot))
+                return false;
+
+            slot = wornSlot.Name;
+            if (oldGas.IsConnected)
+                _tanks.DisconnectFromInternals((worn, oldGas), mob);
+            if (!_inventory.TryUnequip(mob, slot, silent: true))
+                return false;
+
+            old = worn;
+        }
+        else if (_inventory.TryGetSlotEntity(mob, slot, out _))
+        {
+            // Something else, such as a jetpack, hangs there and stays.
+            if (FreeTankSlot(mob, spare) is not { } free)
+                return false;
+
+            slot = free;
+        }
+
+        if (_inventory.TryEquip(mob, spare, slot, silent: true))
             return true;
         if (old != null)
-            _inventory.TryEquip(mob, old.Value, eva.TankSlot, silent: true);
+            _inventory.TryEquip(mob, old.Value, slot, silent: true);
         return false;
+    }
+
+    /// <summary>The first empty slot that takes the tank, such as a pocket.</summary>
+    private string? FreeTankSlot(EntityUid mob, EntityUid tank)
+    {
+        if (!_inventory.TryGetContainerSlotEnumerator(mob, out var slots))
+            return null;
+
+        while (slots.MoveNext(out var slot))
+        {
+            if (slot.ContainedEntity == null && _inventory.CanEquip(mob, tank, slot.ID, out _))
+                return slot.ID;
+        }
+
+        return null;
     }
 
     /// <summary>Fills the tank the mob breathes from at the air supply, once in reach and if its air is still breathable.</summary>

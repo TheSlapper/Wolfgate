@@ -196,9 +196,21 @@ public sealed partial class MobInventoryComponent : Component
     [ViewVariables]
     public TimeSpan NextEarlyCheck;
 
-    /// <summary>True when no ally was reloading at the last check.</summary>
+    /// <summary>Whether the mob was due an early reload at the last check.</summary>
     [ViewVariables]
-    public bool EarlyClear;
+    public bool EarlyAnswer;
+
+    /// <summary>The gun the last early reload check was for.</summary>
+    [ViewVariables]
+    public EntityUid EarlyGun;
+
+    /// <summary>The ammo the last early reload check found.</summary>
+    [ViewVariables]
+    public EntityUid EarlyItem;
+
+    /// <summary>How long the mob's last ammo search answer stands, found or not. Zero searches every time.</summary>
+    [DataField]
+    public TimeSpan AmmoMemory = TimeSpan.FromSeconds(1);
 
     /// <summary>Items that did not fit anywhere, spawned when the mob is downed or dies.</summary>
     [ViewVariables]

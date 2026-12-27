@@ -177,8 +177,8 @@ public sealed partial class WGCrewWorkSystem
             var query = EntityQueryEnumerator<WGCrewComponent, TransformComponent>();
             while (query.MoveNext(out var uid, out var crew, out var xform))
             {
-                if ((crew.Post?.EntityId ?? xform.GridUid) == grid && _mobs.IsAlive(uid)
-                    && (_capabilities.Has(uid, WorkSkill) || _capabilities.Has(uid, RepairSkill)))
+                // Any crewman mends. The role only says who goes first (Advance).
+                if ((crew.Post?.EntityId ?? xform.GridUid) == grid && _mobs.IsAlive(uid))
                     _standingGroups.Add(crew.Group);
             }
 

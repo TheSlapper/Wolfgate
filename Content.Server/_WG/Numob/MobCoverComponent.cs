@@ -175,6 +175,26 @@ public sealed partial class MobCoverComponent : Component
     [DataField]
     public TimeSpan KeepTime = TimeSpan.FromSeconds(6);
 
+    /// <summary>How long the mob holds cover it reached before it leaves it for a fire or flank point.</summary>
+    [DataField]
+    public TimeSpan HoldTime = TimeSpan.FromSeconds(8);
+
+    /// <summary>Farthest a fire point may be from held cover, so the mob peeks out and back rather than leaving it.</summary>
+    [DataField]
+    public float PeekRange = 1.5f;
+
+    /// <summary>Grid of the cover tile the mob holds.</summary>
+    [ViewVariables]
+    public EntityUid? HoldGrid;
+
+    /// <summary>The cover tile the mob holds.</summary>
+    [ViewVariables]
+    public Vector2i HoldTile;
+
+    /// <summary>When the mob may leave its held cover.</summary>
+    [ViewVariables]
+    public TimeSpan HoldUntil;
+
     /// <summary>Earliest time of the next cover search.</summary>
     [ViewVariables]
     public TimeSpan NextSearch;

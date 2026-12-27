@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace Content.Server._WG.Numob;
 
 /// <summary>A gun mob's aim: reaction delay, miss chance falling with focus, bursts, holding fire for allies.</summary>
@@ -6,11 +8,11 @@ public sealed partial class MobAimComponent : Component
 {
     /// <summary>Least seconds before the first shot at a new target.</summary>
     [DataField]
-    public float ReactionMin = 0.4f;
+    public float ReactionMin = 0.2f;
 
     /// <summary>Most seconds before the first shot at a new target.</summary>
     [DataField]
-    public float ReactionMax = 1.2f;
+    public float ReactionMax = 0.6f;
 
     /// <summary>Upper bound of a random delay, rolled once per mob, added to every reaction.</summary>
     [DataField]
@@ -19,6 +21,13 @@ public sealed partial class MobAimComponent : Component
     /// <summary>This mob's rolled extra reaction delay.</summary>
     [ViewVariables]
     public float? ReactionOffset;
+
+    /// <summary>
+    /// Seconds the target must be in sight before the mob fires: its rolled reaction to a new target, and
+    /// <see cref="ReactionMin"/> once it has fired at it.
+    /// </summary>
+    [ViewVariables]
+    public float Reaction;
 
     /// <summary>
     /// Seconds after any numob's bullet strikes the target in which this mob's aimed shots at it miss. 0 turns the
@@ -64,6 +73,22 @@ public sealed partial class MobAimComponent : Component
     /// <summary>Within this distance focus gets the full close bonus.</summary>
     [DataField]
     public float CloseRange = 3f;
+
+    /// <summary>Within this distance the mob fires as fast as the gun allows. Zero turns it off.</summary>
+    [DataField]
+    public float PointBlankRange;
+
+    /// <summary>Extra seconds before the first shot at a player whose screen doesn't show the mob. Zero is off.</summary>
+    [DataField]
+    public float OffScreenDelay;
+
+    /// <summary>Tiles a player's screen shows to each side and above and below, for <see cref="OffScreenDelay"/>.</summary>
+    [DataField]
+    public Vector2 ScreenHalf = new(15f, 7.5f);
+
+    /// <summary>A target lost from the gun for less than this is picked up again without a new reaction delay.</summary>
+    [DataField]
+    public TimeSpan ReengageWindow = TimeSpan.FromSeconds(2);
 
     /// <summary>Extra focus rate within <see cref="CloseRange"/>, falling off with distance beyond it.</summary>
     [DataField]
@@ -117,11 +142,11 @@ public sealed partial class MobAimComponent : Component
 
     /// <summary>Least seconds between bursts.</summary>
     [DataField]
-    public float PauseMin = 0.5f;
+    public float PauseMin = 0.25f;
 
     /// <summary>Most seconds between bursts.</summary>
     [DataField]
-    public float PauseMax = 1.5f;
+    public float PauseMax = 0.75f;
 
     /// <summary>Time between aim updates, and how long a shot is held when blocked.</summary>
     [DataField]

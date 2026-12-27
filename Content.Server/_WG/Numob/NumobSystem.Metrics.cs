@@ -20,7 +20,7 @@ public sealed partial class NumobSystem
     private static readonly string[] StatNames =
     [
         "plans_requested", "plans_kept", "plans_dropped", "point_picks", "cover_picks", "paths", "rays", "shots",
-        "hidden_shots", "pressure_shots", "hits",
+        "hidden_shots", "pressure_shots", "hits", "sight_shared",
     ];
 
     private static readonly TimeSpan StatFlush = TimeSpan.FromSeconds(1);
@@ -101,7 +101,10 @@ public sealed partial class NumobSystem
 
         // A finished job's plan either replaced the one that ran when it was asked for, or was thrown away.
         if (ai.SeenJob != null)
+        {
             Tally(htn.Plan != null && htn.Plan != ai.SeenPlan ? NumobStat.PlansKept : NumobStat.PlansDropped);
+            ai.EmptyPlans = htn.Plan == null ? Math.Min(ai.EmptyPlans + 1, MaxEmptyPlanDoublings) : 0;
+        }
 
         ai.SeenJob = job;
         ai.SeenPlan = htn.Plan;
@@ -164,6 +167,9 @@ public enum NumobStat : byte
 
     /// <summary>Bullets from numob mobs that struck a mob.</summary>
     Hits,
+
+    /// <summary>Sight checks answered by a ray either mob cast lately, with no ray of their own.</summary>
+    SightShared,
 
     Count,
 }

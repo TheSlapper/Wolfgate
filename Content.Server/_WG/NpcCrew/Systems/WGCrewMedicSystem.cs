@@ -8,6 +8,7 @@ using Content.Server.Ghost;
 using Content.Server.Medical;
 using Content.Server.Medical.Components;
 using Content.Server.Shuttles.Systems;
+using Content.Server.Storage.Components;
 using Content.Server.Storage.EntitySystems;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.Wolfmed.Consciousness;
@@ -93,6 +94,14 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
 
     HTNOperatorStatus IMobJob.Act(EntityUid mob, string stage)
     {
+        var status = Act(mob, stage);
+        if (status == HTNOperatorStatus.Finished && _numob.Tracing)
+            _numob.TraceNote(mob, "medic", $"step {stage} done");
+        return status;
+    }
+
+    private HTNOperatorStatus Act(EntityUid mob, string stage)
+    {
         return stage switch
         {
             nameof(WGCrewMedicStage.Carry) => MobJobSystem.Until(PutDown(mob)),
@@ -116,7 +125,9 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
     [Dependency] private DockingSystem _docking = default!;
     [Dependency] private EntityStorageSystem _storage = default!;
     [Dependency] private EuiManager _eui = default!;
-    [Dependency] private HealingSystem _healing = default!;
+    [Dependency] private MobItemUseSystem _items = default!;
+    [Dependency] private WGCrewWorkSystem _work = default!;
+    [Dependency] private WGCrewTaskBoardSystem _board = default!;
     [Dependency] private Content.Server.Chemistry.EntitySystems.HypospraySystem _hypospray = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private PullingSystem _pulling = default!;
@@ -145,6 +156,9 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
 
     /// <summary>Tries at taking hold of a patient it is taking somewhere before it lets them be.</summary>
     private const int MaxPullTries = 10;
+
+    /// <summary>Steps in a row that may find the patient out of reach before the medic gives them up a while.</summary>
+    private const int OutOfReachLimit = 5;
 
     private static readonly TimeSpan ShockGap = TimeSpan.FromSeconds(8);
     private static readonly TimeSpan DoseGap = TimeSpan.FromMinutes(1);
@@ -212,6 +226,7 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
             _operationChecks.Clear();
             _deadSince.Clear();
             _cloneTries.Clear();
+            _handSkip.Clear();
             _nextCarePrune = TimeSpan.Zero;
             _accumulator = 0;
         });
@@ -272,10 +287,103 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
                     Release((uid, medic));
             }
 
-            if (medic.Patient == null && !_numob.Dozing(uid) && FindPatient((uid, medic), crew) is { } next)
+            if (medic.Rank == WGCrewMedicRank.Hand)
+            {
+                if (medic.Patient == null)
+                    RemCompDeferred<WGCrewMedicComponent>(uid);
+                continue;
+            }
+
+            if (medic.Patient == null && !_numob.Dozing(uid) && !_work.OnRepair(uid) && _board.MayCare(uid)
+                && FindPatient((uid, medic), crew) is { } next)
                 Assign((uid, medic), next);
         }
+
+        CallHands();
     }
+
+    /// <summary>Free crewmen who can be called to carry a patient, and the grid each is posted to.</summary>
+    private readonly List<(EntityUid Uid, EntityUid Home)> _freeHands = new();
+
+    /// <summary>Gives each downed or dead crewmate no medic has taken the nearest free crewman of its ship.</summary>
+    private void CallHands()
+    {
+        _freeHands.Clear();
+        var crews = EntityQueryEnumerator<WGCrewComponent, TransformComponent>();
+        while (crews.MoveNext(out var uid, out var crew, out var xform))
+        {
+            if (crew.Duty != WGCrewDuties.Guard || HasComp<WGCrewMedicComponent>(uid) || !_mobState.IsAlive(uid)
+                || HasComp<Robust.Shared.Player.ActorComponent>(uid) || _crew.HomeGrid(uid, crew) is not { } home
+                || xform.GridUid != home || _numob.Dozing(uid) || _numob.Hurt(uid) >= HandHurt
+                || _mobJobs.TryGetActiveJob(uid, out _, out _) || _work.OnRepair(uid) || !_board.MayCare(uid)
+                || CompOrNull<MobAidComponent>(uid)?.Patient != null)
+                continue;
+
+            _freeHands.Add((uid, home));
+        }
+
+        if (_freeHands.Count == 0)
+            return;
+
+        var now = _timing.CurTime;
+        if (_handSkip.Count > 256)
+            _handSkip.Clear();
+        var bodies = EntityQueryEnumerator<WoundHostComponent, TransformComponent>();
+        while (bodies.MoveNext(out var patient, out _, out var xform) && _freeHands.Count > 0)
+        {
+            if (xform.GridUid is not { } grid || !IsDown(patient) || UnderCare(patient)
+                || OnBed(patient) && !MorgueBound(patient) && !_life.InArrest(patient)
+                || _container.IsEntityInContainer(patient)
+                || _handSkip.TryGetValue(patient, out var skipUntil) && now < skipUntil)
+                continue;
+
+            var at = _transform.GetMapCoordinates(patient, xform).Position;
+            var pick = -1;
+            var nearest = float.MaxValue;
+            for (var i = 0; i < _freeHands.Count; i++)
+            {
+                var (hand, home) = _freeHands[i];
+                if (home != grid || hand == patient)
+                    continue;
+                var distance = (_transform.GetMapCoordinates(hand).Position - at).LengthSquared();
+                if (distance >= nearest)
+                    continue;
+                nearest = distance;
+                pick = i;
+            }
+
+            if (pick < 0)
+                continue;
+
+            var (picked, ship) = _freeHands[pick];
+            var medic = AddComp<WGCrewMedicComponent>(picked);
+            medic.Rank = WGCrewMedicRank.Hand;
+            if (!MayTreat((picked, medic), patient, ship)
+                || NextAction((picked, medic), patient, out _) != WGCrewMedicAction.Cpr
+                && (!NeedsTakingIn((picked, medic), patient) || PickDestination((picked, medic), patient) == null))
+            {
+                RemComp<WGCrewMedicComponent>(picked);
+                _handSkip[patient] = now + HandSkip;
+                continue;
+            }
+
+            Assign((picked, medic), patient);
+            _freeHands.RemoveAt(pick);
+            _handSkip[patient] = now + HandSkip;
+            _numob.TraceNote(picked, "medic", $"called as a hand to carry {GetNetEntity(patient).Id} in");
+        }
+    }
+
+    /// <summary>Hurt past which a crewman is not called to carry another in.</summary>
+    private const float HandHurt = 0.5f;
+
+    /// <summary>Bodies no hand could take in, such as with no free bed, and until when they are not asked about again.</summary>
+    private readonly Dictionary<EntityUid, TimeSpan> _handSkip = new();
+
+    private static readonly TimeSpan HandSkip = TimeSpan.FromSeconds(10);
+
+    /// <summary>A longer pause than this between two looks at a patient is time out of care, which the hopeless clock skips.</summary>
+    private static readonly TimeSpan CareGap = TimeSpan.FromSeconds(2);
 
     /// <summary>What the medics have done for a patient lately, or null when nothing is on record.</summary>
     public WGCrewPatientCare? CareOf(EntityUid patient)
@@ -336,6 +444,9 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
     {
         var now = _timing.CurTime;
         var care = Care(patient);
+        if (care.BetterSince != TimeSpan.Zero && now - care.LastCared > CareGap)
+            care.BetterSince += now - care.LastCared;
+        care.LastCared = now;
         var damage = CompOrNull<DamageableComponent>(patient)?.TotalDamage.Float() ?? 0f;
         var blood = _bloodstream.GetBloodLevelPercentage(patient);
         var better = damage < care.BestDamage - 1f || blood > care.BestBlood + 0.01f;
@@ -364,8 +475,27 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
     private void GiveUp(Entity<WGCrewMedicComponent> medic, EntityUid patient)
     {
         _errands.Reject(medic.Owner, patient, PassOver);
+        if (medic.Comp.Rank == WGCrewMedicRank.Hand)
+            _handSkip[patient] = _timing.CurTime + PassOver;
         Log.Debug($"{ToPrettyString(medic.Owner)} gave up on {ToPrettyString(patient)}: no way to them.");
         Release(medic);
+    }
+
+    /// <summary>Whether the patient is out of reach where the medic's walk arrived, as behind a table or a window.</summary>
+    private bool OutOfReach(Entity<WGCrewMedicComponent> medic, EntityUid patient)
+    {
+        if (_interaction.InRangeUnobstructed(medic.Owner, patient, Reach))
+        {
+            medic.Comp.OutOfReach = 0;
+            return false;
+        }
+
+        if (++medic.Comp.OutOfReach >= OutOfReachLimit)
+        {
+            _numob.TraceNote(medic, "medic", $"patient {GetNetEntity(patient).Id} out of reach {OutOfReachLimit} times, given up");
+            GiveUp(medic, patient);
+        }
+        return true;
     }
 
     /// <summary>Whether the medic is leaving this patient be, having given up on reaching them.</summary>
@@ -419,6 +549,7 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
         medic.Comp.Pod = null;
         medic.Comp.Operations = 0;
         medic.Comp.PullTries = 0;
+        medic.Comp.OutOfReach = 0;
         medic.Comp.Action = WGCrewMedicAction.None;
         medic.Comp.Part = null;
         _mobJobs.ClearProgress(medic, "Medic");
@@ -456,7 +587,7 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
         // Surgery comes before the slower care: only a shock and the bleeding can't wait for the bed or the pod.
         var ent = (mob, medic);
         var action = NextAction(ent, patient, out _);
-        if (Urgent(action))
+        if (Urgent(action) || action == WGCrewMedicAction.Cpr && medic.Rank == WGCrewMedicRank.Hand)
             return WGCrewMedicStage.Treat;
 
         if (NeedsTakingIn(ent, patient) && PickDestination(ent, patient) != null)
@@ -573,14 +704,13 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
         if (medic.Comp.Destination is not { } heading || !_interaction.InRangeUnobstructed(mob, patient, Reach))
             return true;
 
-        // Up again before the pull took: a paramedic lets them walk rather than haul them to a bed.
-        if (medic.Comp.Rank == WGCrewMedicRank.Paramedic && !IsDown(patient) && CareBed(heading))
+        if (medic.Comp.Rank != WGCrewMedicRank.Surgeon && !IsDown(patient) && CareBed(heading))
         {
             Release(medic);
             return true;
         }
 
-        if (_interaction.InRangeUnobstructed(mob, heading, Reach))
+        if (_interaction.InRangeUnobstructed(mob, heading, Reach) || BesideDrawer(mob, heading))
             return Arrive(medic, patient, heading);
 
         if (++medic.Comp.PullTries > MaxPullTries)
@@ -597,11 +727,13 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
         if (!Ready(mob, WGCrewMedicStage.TakeIn, out var medic, out var patient, out var done))
             return done;
 
-        if (!_interaction.InRangeUnobstructed(mob, patient, Reach) || PickDestination(medic, patient) is not { } destination)
+        if (OutOfReach(medic, patient) || PickDestination(medic, patient) is not { } destination)
             return true;
 
         medic.Comp.Destination = destination;
         Say(medic, "wg-crew-medic-take-in");
+        if (HasComp<MorgueComponent>(destination))
+            _buckle.TryUnbuckle(patient, mob, popup: false);
         TakeHold(mob, patient);
         return true;
     }
@@ -612,7 +744,7 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
         if (!Ready(mob, WGCrewMedicStage.ToPod, out var medic, out var patient, out var done))
             return done;
 
-        if (!_interaction.InRangeUnobstructed(mob, patient, Reach) || !NeedsOperation(medic, patient, out var pod))
+        if (OutOfReach(medic, patient) || !NeedsOperation(medic, patient, out var pod))
             return true;
 
         return TakeToPod(medic, patient, pod.Value);
@@ -624,7 +756,7 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
         if (!Ready(mob, WGCrewMedicStage.ToTable, out var medic, out var patient, out var done))
             return done;
 
-        if (!_interaction.InRangeUnobstructed(mob, patient, Reach) || !NeedsTable(medic, patient, out var table))
+        if (OutOfReach(medic, patient) || !NeedsTable(medic, patient, out var table))
             return true;
 
         return TakeToTable(medic, patient, table.Value);
@@ -639,7 +771,7 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
         if (!Ready(mob, WGCrewMedicStage.Treat, out var medic, out var patient, out var done))
             return done;
 
-        if (!_interaction.InRangeUnobstructed(mob, patient, Reach))
+        if (OutOfReach(medic, patient))
             return true;
 
         // Nowhere free to take them: what can be done here is done, then they wait until a bed or drawer may be free.
@@ -667,6 +799,12 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
         var now = _timing.CurTime;
         var care = CareOf(patient);
         var dead = _mobState.IsDead(patient);
+        // A hand has no kit of its own: only CPR, which takes none. Numob's aid treats with what it fetches.
+        if (medic.Comp.Rank == WGCrewMedicRank.Hand)
+            return !dead && _life.InArrest(patient) && _revival.GetCprKind(medic, patient) != WolfmedCprKind.None
+                ? WGCrewMedicAction.Cpr
+                : WGCrewMedicAction.None;
+
         if (dead || _life.InArrest(patient))
         {
             var refusal = _revival.GetRefusal(patient);
@@ -901,8 +1039,8 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
     {
         return Supply(medic, item) is { } supply
                && TryComp<HealingComponent>(supply, out var healing)
-               && TryComp<DamageableComponent>(patient, out var damageable)
-               && _healing.IsWoundDamaged((patient, damageable), healing, null);
+               && HasComp<WoundHostComponent>(patient)
+               && _items.Treats(healing, patient);
     }
 
     /// <summary>
@@ -911,10 +1049,16 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
     /// </summary>
     public bool NeedsTakingIn(Entity<WGCrewMedicComponent> medic, EntityUid patient)
     {
-        return medic.Comp.Rank == WGCrewMedicRank.Paramedic
-               && !OnBed(patient)
+        return medic.Comp.Rank != WGCrewMedicRank.Surgeon
+               && (!OnBed(patient) || MorgueBound(patient))
                && !_container.IsEntityInContainer(patient)
                && IsDown(patient);
+    }
+
+    /// <summary>Whether the patient is dead past reviving, so the morgue is where it goes.</summary>
+    private bool MorgueBound(EntityUid patient)
+    {
+        return _mobState.IsDead(patient) && _revival.GetRefusal(patient) is { } refusal && !Fixable.Contains(refusal);
     }
 
     /// <summary>
@@ -948,7 +1092,7 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
         }
 
         var from = _transform.GetMapCoordinates(patient);
-        var morgue = _mobState.IsDead(patient) && _revival.GetRefusal(patient) is { } refusal && !Fixable.Contains(refusal);
+        var morgue = MorgueBound(patient);
         EntityUid? best = null;
         var bestDistance = float.MaxValue;
         if (morgue)
@@ -986,10 +1130,22 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
         }
     }
 
+    /// <summary>Whether the destination is a morgue drawer within arm's length, whatever stands in the line to it.</summary>
+    private bool BesideDrawer(EntityUid mob, EntityUid destination)
+    {
+        return HasComp<MorgueComponent>(destination)
+               && (_transform.GetMapCoordinates(mob).Position - _transform.GetMapCoordinates(destination).Position).Length() <= Reach;
+    }
+
     /// <summary>Whether a morgue drawer is shut and has room for this body.</summary>
     private bool DrawerTakes(EntityUid drawer, EntityUid body)
     {
-        return !_storage.IsOpen(drawer) && _storage.CanInsert(body, drawer);
+        if (_storage.IsOpen(drawer))
+            return false;
+
+        return CompOrNull<BuckleComponent>(body)?.Buckled == true
+            ? TryComp<EntityStorageComponent>(drawer, out var storage) && storage.Contents.ContainedEntities.Count < storage.Capacity
+            : _storage.CanInsert(body, drawer);
     }
 
     /// <summary>At the bed or morgue: lets go and puts the patient in it. Done with it, unless the bed is its to work.</summary>
@@ -1001,15 +1157,14 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
             return true;
         }
 
-        // Back on their feet on the way to a bed: a paramedic lets them walk. Surgery and the morgue still need taking.
-        if (medic.Comp.Rank == WGCrewMedicRank.Paramedic && !IsDown(patient) && CareBed(destination))
+        if (medic.Comp.Rank != WGCrewMedicRank.Surgeon && !IsDown(patient) && CareBed(destination))
         {
             LetGo(medic.Owner, patient);
             Release(medic);
             return true;
         }
 
-        if (!_interaction.InRangeUnobstructed(medic.Owner, destination, Reach))
+        if (!_interaction.InRangeUnobstructed(medic.Owner, destination, Reach) && !BesideDrawer(medic.Owner, destination))
             return true;
 
         LetGo(medic.Owner, patient);
@@ -1134,10 +1289,12 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
             if (priority == null)
                 continue;
 
-            // A surgeon works the beds; a paramedic leaves the serious ones there to it.
-            if (medic.Comp.Rank == WGCrewMedicRank.Surgeon
-                    ? !onBed
-                    : onBed && (surgeonOnDuty ??= SurgeonOnDuty(home)) && Serious(medic.Comp, patient))
+            if (medic.Comp.Rank switch
+                {
+                    WGCrewMedicRank.Surgeon => !onBed,
+                    WGCrewMedicRank.Hand => onBed,
+                    _ => onBed && (surgeonOnDuty ??= SurgeonOnDuty(home)) && Serious(medic.Comp, patient),
+                })
                 continue;
 
             var noRoom = NoRoom(patient);

@@ -93,14 +93,19 @@ public sealed partial class MobItemUseSystem : EntitySystem
     [Dependency] private OpenableSystem _openable = default!;
     [Dependency] private MobInventorySystem _mobInventory = default!;
     [Dependency] private MobRoomsSystem _rooms = default!;
-    [Dependency] private MobStateSystem _mobState = default!;
 
     private const int SearchDepth = 2;
-    private readonly HashSet<Entity<ItemComponent>> _items = new();
-    private readonly HashSet<Entity<MobStateComponent>> _bodies = new();
 
     /// <summary>One of each conjured medicine, kept off the map (<see cref="MobItemUseComponent.ConjureTreatment"/>).</summary>
     private readonly Dictionary<EntProtoId, EntityUid> _conjured = new();
+
+    /// <summary>How long a <see cref="Treats"/> answer is kept, unless a treatment changes it sooner.</summary>
+    private static readonly TimeSpan TreatsAge = TimeSpan.FromSeconds(1);
+
+    /// <summary><see cref="Treats"/> answers by item and patient. Not keyed on damage, which bleeding changes each tick.</summary>
+    private readonly Dictionary<(HealingComponent, EntityUid), bool> _treats = new();
+
+    private TimeSpan _treatsUntil;
 
     public override void Initialize()
     {
@@ -108,7 +113,9 @@ public sealed partial class MobItemUseSystem : EntitySystem
         SubscribeLocalEvent<RoundRestartCleanupEvent>(_ =>
         {
             _conjured.Clear();
+            _treats.Clear();
         });
+        SubscribeLocalEvent<PrototypesReloadedEventArgs>(_ => _refreshmentProtos.Clear());
 
         SubscribeLocalEvent<HyposprayComponent, MobItemCandidateEvent>(OnHyposprayCandidate);
         SubscribeLocalEvent<HealingComponent, MobItemCandidateEvent>(OnHealingCandidate);
@@ -145,7 +152,7 @@ public sealed partial class MobItemUseSystem : EntitySystem
         // a tourniquet.
         var patient = args.Query.Patient ?? args.User;
         if (args.Query.BleedOnly
-            ? ent.Comp.BloodlossModifier >= 0f || HasComp<WoundHostComponent>(patient) && !Treats(ent.Comp, patient)
+            ? ent.Comp.BloodlossModifier >= 0f || !Treats(ent.Comp, patient)
             : !Treats(ent.Comp, patient))
             args.Cancelled = true;
     }
@@ -183,7 +190,24 @@ public sealed partial class MobItemUseSystem : EntitySystem
     {
         if (!TryComp<DamageableComponent>(patient, out var damageable))
             return false;
-        Entity<DamageableComponent> body = (patient, damageable);
+
+        var now = _timing.CurTime;
+        if (now >= _treatsUntil)
+        {
+            _treats.Clear();
+            _treatsUntil = now + TreatsAge;
+        }
+
+        var key = (healing, patient);
+        if (!_treats.TryGetValue(key, out var treats))
+            _treats[key] = treats = TreatsNow(healing, (patient, damageable));
+
+        return treats;
+    }
+
+    /// <summary>The <see cref="Treats"/> answer worked out afresh.</summary>
+    private bool TreatsNow(HealingComponent healing, Entity<DamageableComponent> body)
+    {
         if (HasComp<WoundHostComponent>(body))
             return _healing.IsWoundDamaged(body, healing, null);
 
@@ -275,6 +299,7 @@ public sealed partial class MobItemUseSystem : EntitySystem
     }
 
     private readonly List<Entity<MetabolizerComponent, OrganComponent>> _metabolizers = new();
+    private List<Entity<MapGridComponent>> _lookGrids = new();
 
     /// <summary>The patient's organ that metabolizes this group, from <see cref="_metabolizers"/>.</summary>
     private EntityUid? Metabolizer(ProtoId<MetabolismGroupPrototype> group)
@@ -707,7 +732,6 @@ public sealed partial class MobItemUseSystem : EntitySystem
         var range = query.Range;
         var nearest = range ?? comp.SearchRange;
         var found = false;
-        _items.Clear();
         // A far look with no range of its own covers the mob's home area or grid.
         var home = range <= 0f;
         EntityUid? ship = null;
@@ -735,21 +759,52 @@ public sealed partial class MobItemUseSystem : EntitySystem
             (lookCentre, lookRadius) = (own, nearest);
         }
 
-        _lookup.GetEntitiesInRange(lookCentre, lookRadius, _items, LookupFlags.Uncontained);
-        foreach (var candidate in _items)
+        // A lookup is shared with other searches of the same circle, and around the mob by its square, which covers
+        // a little more. The distance check drops the rest.
+        var sources = _ai.IndexSources(query.Whitelist);
+        EntityUid? grid = null;
+        if (sources != null)
         {
-            var position = _transform.GetMapCoordinates(candidate);
-            // By the way it would walk on its home grid: a door on the way counts, a wall between counts more.
-            var distance = (position.Position - own.Position).Length() + _rooms.Detour(ent, own, position);
-            if (distance > nearest
-                || _container.IsEntityInContainer(candidate)
-                || !InPlace(ent, candidate, position, own, ship, range, home)
-                || _hazard.IsHazard(ent.Owner, Transform(candidate).Coordinates))
+            grid = ship ?? (lookCentre.Equals(own)
+                ? Transform(ent).GridUid
+                : _maps.TryFindGridAt(lookCentre, out var gridAt, out _) ? gridAt : (EntityUid?) null);
+            // A circle that reaches a docked ship sees its floor too, which only the lookup covers.
+            if (grid != null && ship == null && !OnlyGrid(grid.Value, lookCentre, lookRadius))
+                grid = null;
+
+            if (grid == null)
+                sources = null;
+        }
+
+        var loose = grid != null && sources != null
+            ? _ai.ItemsOnGrid(grid.Value, sources)
+            : lookCentre.Equals(own) ? _ai.LooseItemsAround(own, lookRadius) : _ai.LooseItemsIn(lookCentre, lookRadius);
+        var lookSquared = lookRadius * lookRadius;
+        foreach (var candidate in loose)
+        {
+            if (candidate.Comp.Deleted)
                 continue;
 
+            var position = _transform.GetMapCoordinates(candidate);
+            if (sources != null && (position.Position - lookCentre.Position).LengthSquared() > lookSquared)
+                continue;
+
+            var straight = (position.Position - own.Position).Length();
+            // A detour only adds, so one already too far by the straight line is passed over first.
+            if (straight > nearest || _container.IsEntityInContainer(candidate))
+                continue;
+
+            // Whether the mob wants it at all comes before the costlier checks of the way and the spot.
             var pick = candidate.Owner;
             if ((!_errands.Free(ent, candidate) || !IsCandidate(ent.AsNullable(), query, candidate))
                 && !TryFindInLoose(ent, query, candidate, out pick))
+                continue;
+
+            // By the way it would walk on its home grid: a door on the way counts, a wall between counts more.
+            var distance = straight + _rooms.Detour(ent, own, position);
+            if (distance > nearest
+                || !InPlace(ent, candidate, position, own, ship, range, home)
+                || _hazard.IsHazard(ent.Owner, Transform(candidate).Coordinates))
                 continue;
 
             nearest = distance;
@@ -759,15 +814,17 @@ public sealed partial class MobItemUseSystem : EntitySystem
 
         if ((query.Sources & MobItemSources.Fallen) != 0)
         {
-            _bodies.Clear();
-            _lookup.GetEntitiesInRange(lookCentre, lookRadius, _bodies);
-            foreach (var body in _bodies)
+            foreach (var body in _ai.BodiesIn(lookCentre, lookRadius))
             {
+                if (body.Comp.Deleted)
+                    continue;
+
                 var position = _transform.GetMapCoordinates(body);
                 var distance = (position.Position - own.Position).Length();
                 if (distance > nearest
                     || body.Owner == ent.Owner
-                    || _mobState.IsAlive(body, body.Comp)
+                    // A knocked-out ally is Alive yet down, and its kit as free to take as a dead one's.
+                    || !_ai.IsDowned(body)
                     || !_faction.IsEntityFriendly(ent.Owner, body.Owner)
                     || !InPlace(ent, body, position, own, ship, range, home)
                     || !TryFindOn(ent, query, body, out var kit))
@@ -787,6 +844,21 @@ public sealed partial class MobItemUseSystem : EntitySystem
         }
 
         return found;
+    }
+
+    /// <summary>Whether the circle touches no grid but this one, so the grid's item list is all it could see.</summary>
+    private bool OnlyGrid(EntityUid grid, MapCoordinates centre, float radius)
+    {
+        _lookGrids.Clear();
+        var box = Box2.CenteredAround(centre.Position, new System.Numerics.Vector2(radius * 2f));
+        _maps.FindGridsIntersecting(centre.MapId, box, ref _lookGrids, approx: true, includeMap: false);
+        foreach (var other in _lookGrids)
+        {
+            if (other.Owner != grid)
+                return false;
+        }
+
+        return true;
     }
 
     /// <summary>Whether a loose thing lies where the search looks: aboard the ship, in sight or in the mob's home.</summary>
@@ -1007,11 +1079,16 @@ public sealed partial class MobItemUseSystem : EntitySystem
                 _conjured[id] = supply = Spawn(id, MapCoordinates.Nullspace);
             }
 
-            if (!TryComp<HealingComponent>(supply, out var healing) || !_healing.IsWoundDamaged((uid, damageable), healing, null))
+            if (!TryComp<HealingComponent>(supply, out var healing) || !HasComp<WoundHostComponent>(uid)
+                || !Treats(healing, uid))
                 continue;
 
             if (apply)
+            {
                 _woundHealing.TryApplyHealing(uid, null, (supply, healing), uid, out _, out _);
+                _treats.Remove((healing, uid));
+            }
+
             return true;
         }
 
@@ -1054,7 +1131,8 @@ public sealed partial class MobItemUseSystem : EntitySystem
 
         if (query.MinMeleeDamage > 0f
             && TryComp<MeleeWeaponComponent>(item, out var melee)
-            && (HasComp<GunComponent>(item) || melee.Damage.GetTotal().Float() < query.MinMeleeDamage))
+            && (HasComp<GunComponent>(item) || HasComp<GasTankComponent>(item) || Transform(item).Anchored
+                || melee.Damage.GetTotal().Float() < query.MinMeleeDamage))
             return false;
 
         var ev = new MobItemCandidateEvent(ent.Owner, query);

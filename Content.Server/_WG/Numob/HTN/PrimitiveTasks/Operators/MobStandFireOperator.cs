@@ -18,6 +18,7 @@ public sealed partial class MobStandFireOperator : MobOperator, IHtnConditionalS
     [Dependency] private IEntityManager _entManager = default!;
     [Dependency] private IGameTiming _timing = default!;
     private NumobSystem _ai = default!;
+    private MobAimSystem _aim = default!;
     private MobCombatSystem _combat = default!;
     private SharedTransformSystem _transform = default!;
 
@@ -41,6 +42,7 @@ public sealed partial class MobStandFireOperator : MobOperator, IHtnConditionalS
     {
         base.Initialize(sysManager);
         _ai = sysManager.GetEntitySystem<NumobSystem>();
+        _aim = sysManager.GetEntitySystem<MobAimSystem>();
         _combat = sysManager.GetEntitySystem<MobCombatSystem>();
         _transform = sysManager.GetEntitySystem<SharedTransformSystem>();
     }
@@ -71,8 +73,12 @@ public sealed partial class MobStandFireOperator : MobOperator, IHtnConditionalS
     public void ConditionalShutdown(NPCBlackboard blackboard)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        _entManager.System<SharedCombatModeSystem>().SetInCombatMode(owner, false);
-        _entManager.RemoveComponent<NPCRangedCombatComponent>(owner);
+        if (!_aim.KeepFiring(owner))
+        {
+            _entManager.System<SharedCombatModeSystem>().SetInCombatMode(owner, false);
+            _entManager.RemoveComponent<NPCRangedCombatComponent>(owner);
+        }
+
         blackboard.Remove<EntityUid>(TargetKey);
         blackboard.Remove<TimeSpan>(TimerKey);
     }

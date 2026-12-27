@@ -126,6 +126,15 @@ public sealed partial class MobMemorySystem : EntitySystem
         return again;
     }
 
+    /// <summary>Whether the mob's group saw the hostile within the span, so seeing it again is no news.</summary>
+    public bool SeenWithin(EntityUid uid, EntityUid hostile, TimeSpan span)
+    {
+        return TryComp<MobMemoryComponent>(uid, out var memory)
+            && TryGetGroup((uid, memory), out var group, false)
+            && group.Hostiles.TryGetValue(hostile, out var seen)
+            && _timing.CurTime - seen < span;
+    }
+
     /// <summary>Keeps the group's memory of a hostile the mob still sees fresh. Cheap to call every tick.</summary>
     public void Touch(EntityUid uid, EntityUid hostile, MapCoordinates position)
     {

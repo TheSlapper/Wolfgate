@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
+using Content.Shared.Mind.Components;
 using Content.Shared.NPC;
 using Robust.Shared.Timing;
 
@@ -40,6 +41,17 @@ public sealed partial class NumobSystem
                 _idleMode = IdleMode.LowPower;
                 break;
         }
+    }
+
+    /// <summary>Whether a numob is resting: asleep or in low energy, with no player in it.</summary>
+    public bool Resting(EntityUid uid)
+    {
+        // One in crit has no active AI either, but it is dying, not resting.
+        if (!HasComp<NumobComponent>(uid) || _mobState.IsIncapacitated(uid)
+            || TryComp<MindContainerComponent>(uid, out var mind) && mind.HasMind)
+            return false;
+
+        return !HasComp<ActiveNPCComponent>(uid) || CompOrNull<MobSensesComponent>(uid)?.LowEnergy == true;
     }
 
     /// <summary>

@@ -1,0 +1,16 @@
+- type: htnCompound
+  id: WGNumobRefuseCompound
+  branches:
+    - tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobPickStepAwayOperator
+            step: 3
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MoveToOperator
+            pathfindInPlanning: false
+            targetKey: TacticalCoordinates
+
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobShortWaitCompound

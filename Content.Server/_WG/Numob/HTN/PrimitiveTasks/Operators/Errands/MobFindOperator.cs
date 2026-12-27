@@ -70,6 +70,7 @@ public abstract partial class MobFindOperator : MobReservationOperator
     protected override TimeSpan? Duration => ClaimTime;
     protected override MobClaimPurpose Purpose => ClaimPurpose;
     private MobPlacesSystem _places = default!;
+    private MobHazardSystem _hazard = default!;
 
     public override void Initialize(IEntitySystemManager sysManager)
     {
@@ -77,6 +78,7 @@ public abstract partial class MobFindOperator : MobReservationOperator
         Xform = sysManager.GetEntitySystem<SharedTransformSystem>();
         Lookup = sysManager.GetEntitySystem<EntityLookupSystem>();
         _places = sysManager.GetEntitySystem<MobPlacesSystem>();
+        _hazard = sysManager.GetEntitySystem<MobHazardSystem>();
         _numob = sysManager.GetEntitySystem<NumobSystem>();
     }
 
@@ -193,7 +195,8 @@ public abstract partial class MobFindOperator : MobReservationOperator
             return false;
 
         squared = (at.Position - origin.Position).LengthSquared();
-        return squared < within && Errands.Free(owner, candidate) && Accept(owner, candidate, xform);
+        return squared < within && Errands.Free(owner, candidate) && !_hazard.IsHazard(owner, xform.Coordinates)
+               && Accept(owner, candidate, xform);
     }
 
     public override void PlanShutdown(NPCBlackboard blackboard)

@@ -1,11 +1,13 @@
 # What every ship crewman starts with on top of his loadout (WGCrewShipKitSystem): a belt, a duffel on his back, a
-# full jetpack in suit storage and his air in the first pocket. Only empty slots are filled.
+# full jetpack in suit storage, his air in the first pocket and a flashlight in the second. Only empty slots are filled.
 - type: wgCrewShipKit
   id: WGCrewShipKitDefault
   belt: ClothingBeltUtility
   bag: ClothingBackpackDuffel
   jetpack: JetpackBlueFilled
   tank: DoubleEmergencyOxygenTankFilled
+  light: FlashlightLantern
+  stowed: [ FireExtinguisherMini, ClothingShoesBootsMag ]
 
 - type: wgCrewShipKit
   id: WGCrewShipKitHauler
@@ -13,6 +15,8 @@
   bag: ClothingBackpackDuffelCargo
   jetpack: JetpackBlueFilled
   tank: DoubleEmergencyOxygenTankFilled
+  light: FlashlightLantern
+  stowed: [ FireExtinguisherMini, ClothingShoesBootsMag ]
 
 - type: wgCrewShipKit
   id: WGCrewShipKitTsf
@@ -20,6 +24,8 @@
   bag: ClothingBackpackDuffelTsfmc
   jetpack: JetpackBlackFilled
   tank: DoubleEmergencyOxygenTankFilled
+  light: FlashlightLantern
+  stowed: [ FireExtinguisherMini, ClothingShoesBootsMag ]
 
 - type: wgCrewShipKit
   id: WGCrewShipKitPdv
@@ -27,6 +33,8 @@
   bag: ClothingBackpackDuffelPDV
   jetpack: JetpackBlackFilled
   tank: DoubleEmergencyOxygenTankFilled
+  light: FlashlightLantern
+  stowed: [ FireExtinguisherMini, ClothingShoesBootsMag ]
 
 - type: wgCrewShipKit
   id: WGCrewShipKitUssp
@@ -34,6 +42,8 @@
   bag: ClothingBackpackDuffelUSSP
   jetpack: JetpackBlackFilled
   tank: DoubleEmergencyOxygenTankFilled
+  light: FlashlightLantern
+  stowed: [ FireExtinguisherMini, ClothingShoesBootsMag ]
 
 - type: wgCrewShipKit
   id: WGCrewShipKitPirate
@@ -41,6 +51,8 @@
   bag: ClothingBackpackDuffelTacticalDuffelCoyoteBrown
   jetpack: JetpackBlackFilled
   tank: DoubleEmergencyOxygenTankFilled
+  light: FlashlightLantern
+  stowed: [ FireExtinguisherMini, ClothingShoesBootsMag ]
 
 - type: wgCrewShipKit
   id: WGCrewShipKitMercenary
@@ -48,3 +60,5 @@
   bag: ClothingBackpackDuffelTacticalDuffelOlive
   jetpack: JetpackBlackFilled
   tank: DoubleEmergencyOxygenTankFilled
+  light: FlashlightLantern
+  stowed: [ FireExtinguisherMini, ClothingShoesBootsMag ]

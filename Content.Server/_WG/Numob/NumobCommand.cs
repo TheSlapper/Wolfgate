@@ -4,24 +4,28 @@ using Robust.Shared.Console;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>
-/// Prints a mob's AI readout (<see cref="NumobDebugSystem.Describe"/>) with its whole decision log and counts. With
-/// <c>why</c> it also explains the mob's branch choices and records how its next plans are chosen and end, until
-/// <c>why off</c>.
-/// </summary>
+/// <summary>Prints a mob's AI readout and decision log. <c>why</c> records its plan choices, <c>net</c> runs the census.</summary>
 [AdminCommand(AdminFlags.Debug)]
 public sealed class NumobCommand : LocalizedEntityCommands
 {
     private const string Why = "why";
     private const string Off = "off";
+    private const string Motives = "motives";
+    private const string Net = "net";
 
     public override string Command => "numob";
 
     public override void Execute(IConsoleShell shell, string argStr, string[] args)
     {
+        if (args.Length is 1 or 2 && args[0] == Net)
+        {
+            NetCensus(shell, args);
+            return;
+        }
+
         if (args.Length is < 1 or > 3
-            || args.Length >= 2 && args[1] != Why
-            || args.Length == 3 && args[2] != Off)
+            || args.Length >= 2 && args[1] != Why && args[1] != Motives
+            || args.Length == 3 && (args[1] != Why || args[2] != Off))
         {
             shell.WriteError(Loc.GetString("cmd-numob-help"));
             return;
@@ -88,6 +92,12 @@ public sealed class NumobCommand : LocalizedEntityCommands
             return;
         }
 
+        if (args.Length == 2 && args[1] == Motives)
+        {
+            shell.WriteLine(EntityManager.System<MobMotiveSystem>().Describe(uid.Value));
+            return;
+        }
+
         var debug = EntityManager.System<NumobDebugSystem>();
         if (args.Length == 3)
         {
@@ -116,12 +126,34 @@ public sealed class NumobCommand : LocalizedEntityCommands
             shell.WriteLine(Loc.GetString("cmd-numob-why-on", ("entity", args[0])));
     }
 
+    /// <summary><c>numob net seconds</c> starts a census of numob network changes. <c>numob net</c> shows the last.</summary>
+    private void NetCensus(IConsoleShell shell, string[] args)
+    {
+        var census = EntityManager.System<NumobNetCensusSystem>();
+        if (args.Length == 1)
+        {
+            shell.WriteLine(census.LastReport ?? Loc.GetString(census.Counting
+                ? "cmd-numob-net-counting"
+                : "cmd-numob-net-none"));
+            return;
+        }
+
+        if (!float.TryParse(args[1], out var seconds) || seconds <= 0f)
+        {
+            shell.WriteError(Loc.GetString("cmd-numob-help"));
+            return;
+        }
+
+        census.Start(seconds);
+        shell.WriteLine(Loc.GetString("cmd-numob-net-started", ("seconds", seconds)));
+    }
+
     public override CompletionResult GetCompletion(IConsoleShell shell, string[] args)
     {
         return args.Length switch
         {
             1 => CompletionResult.FromHint(Loc.GetString("cmd-numob-hint-entity")),
-            2 => CompletionResult.FromHintOptions(new[] { Why }, Loc.GetString("cmd-numob-hint-why")),
+            2 => CompletionResult.FromHintOptions(new[] { Why, Motives }, Loc.GetString("cmd-numob-hint-why")),
             3 => CompletionResult.FromHintOptions(new[] { Off }, Loc.GetString("cmd-numob-hint-off")),
             _ => CompletionResult.Empty,
         };

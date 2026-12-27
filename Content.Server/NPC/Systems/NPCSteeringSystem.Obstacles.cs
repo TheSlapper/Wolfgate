@@ -96,6 +96,9 @@ public sealed partial class NPCSteeringSystem
             // WOLFGATE(Numob) START: open authorized doors through normal interaction before considering prying.
             if (isDoor && TryOpenAccessDoor(uid, component, obstacleEnts))
                 return SteeringObstacleStatus.Continuing;
+            // One that opened since the path was found is walked through.
+            if (isDoor && StandsOpen(uid, obstacleEnts))
+                return SteeringObstacleStatus.Completed;
             // WOLFGATE END
 
             // Just walk into it stupid

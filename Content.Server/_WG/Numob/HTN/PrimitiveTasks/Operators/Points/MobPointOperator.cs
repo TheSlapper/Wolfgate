@@ -37,6 +37,9 @@ public abstract partial class MobPointOperator : MobOperator
     protected const string DockDirectKey = NumobBlackboard.DirectMoveTarget;
     internal const string RouteKey = "MobDockRoute";
 
+    /// <summary>Set while the move's arrival range is that of a leg home.</summary>
+    private const string LegKey = "MobHomeLeg";
+
     /// <summary>The blackboard key the stock move task reads its arrival range from.</summary>
     protected const string MoveRangeKey = NumobBlackboard.MovementRange;
 
@@ -100,6 +103,13 @@ public abstract partial class MobPointOperator : MobOperator
     public override void PlanShutdown(NPCBlackboard blackboard)
     {
         base.PlanShutdown(blackboard);
+        // Its other walks stop at the usual range again.
+        if (blackboard.TryGetValue<bool>(LegKey, out _, EntManager))
+        {
+            blackboard.Remove<bool>(LegKey);
+            blackboard.Remove<float>(MoveRangeKey);
+        }
+
         if (blackboard.TryGetValue<TimeSpan>(StartedKey, out var started, EntManager))
         {
             blackboard.Remove<TimeSpan>(StartedKey);
@@ -188,18 +198,29 @@ public abstract partial class MobPointOperator : MobOperator
         // Through the hull's nearest airlock: first to open space just outside it, then onto the airlock itself,
         // from where the walk home is pathed, round the hull where it stands in the way.
         var target = home;
-        // Standing on the hull outside: first a step off it into open space, from where the flight round goes.
-        if (!Ai.IsAdrift(owner) && Ai.TryNearestOpenSpace(owner, 4, out var open))
+        var range = HullEntryReach;
+        var direct = true;
+        var own = EntManager.GetComponent<TransformComponent>(owner).Coordinates;
+        // Off its own hull, in space or aboard another ship, it goes leg by leg.
+        if (TransformSystem.GetGrid(home) is { } ship
+            && (Ai.IsAdrift(owner) || EntManager.GetComponent<TransformComponent>(owner).GridUid != ship))
+        {
+            target = Navigation.LegHome(owner, home, out range);
+            direct = Ai.IsAdrift(owner) || TransformSystem.GetGrid(target) == null;
+        }
+        // Standing on the hull outside: first a step off it into open space, from where the flight round goes. A step
+        // already within reach is skipped, as the move would end at once and leave the mob on the hull to replan it.
+        else if (!Ai.IsAdrift(owner) && Ai.TryNearestOpenSpace(owner, 4, out var open)
+            && !TransformSystem.InRange(own, open, HullEntryReach))
             target = open;
         else if (TransformSystem.GetGrid(home) is { } homeGrid
-            && Navigation.TryHullEntry(homeGrid, TransformSystem.GetWorldPosition(owner), out var door, out var outside))
+            && Navigation.TryHullInside(homeGrid, TransformSystem.GetWorldPosition(owner), out var door, out var outside,
+                out var inside))
         {
-            var near = TransformSystem.InRange(EntManager.GetComponent<TransformComponent>(owner).Coordinates, outside,
-                HullEntryReach);
-            target = near ? door : Navigation.OpenSpaceStep(owner, homeGrid, outside);
-            // At its own airlock: it opens, as a crewman's keycard would open it.
+            var near = TransformSystem.InRange(own, outside, HullEntryReach);
+            target = near ? inside : Navigation.OpenSpaceStep(owner, homeGrid, outside, HullEntryReach + 0.1f);
             if (near)
-                _doors.OpenHomeDoorAt(owner, door);
+                _doors.OpenDoorAt(owner, door);
         }
 
         if (Ai.Tracing)
@@ -208,7 +229,9 @@ public abstract partial class MobPointOperator : MobOperator
         return (true, new Dictionary<string, object>
         {
             { TargetKey, target },
-            { DockDirectKey, true },
+            { DockDirectKey, direct },
+            { MoveRangeKey, range },
+            { LegKey, true },
         });
     }
 

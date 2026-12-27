@@ -6,6 +6,7 @@ using Content.Shared.NPC;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Events;
 using Robust.Shared.Physics.Components;
+using Robust.Shared.Player;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
 
@@ -125,6 +126,9 @@ public sealed partial class MobAimSystem : EntitySystem
 
         var aim = ent.Comp;
         var now = _timing.CurTime;
+        if (now < aim.PauseUntil && PointBlank(ent))
+            aim.PauseUntil = TimeSpan.Zero;
+
         if (now < aim.PauseUntil)
         {
             HoldFire(args.Used, aim.PauseUntil);
@@ -203,9 +207,8 @@ public sealed partial class MobAimSystem : EntitySystem
         if (gun.Comp.NextFire >= until)
             return;
 
+        // Only the server's NPC loop reads the hold, so nothing is sent. The next real shot sends the field anyway.
         gun.Comp.NextFire = until;
-        // The one field, not the whole gun.
-        DirtyField(gun, gun.Comp, nameof(GunComponent.NextFire));
     }
 
     /// <summary>Records a blocked shot, starting a new run when the last one was long ago.</summary>
@@ -238,8 +241,12 @@ public sealed partial class MobAimSystem : EntitySystem
         var now = _timing.CurTime;
         aim.BlockedAt = TimeSpan.Zero;
 
+        aim.Reaction = MathF.Min(aim.Reaction, aim.ReactionMin);
         if (TryComp<NPCRangedCombatComponent>(ent, out var ranged))
+        {
+            ranged.ShootDelay = aim.Reaction;
             _npcCombat.PaceMobFire(ent, args.Gun, ranged);
+        }
 
         aim.Shots++;
         if (aim.BurstLeft <= 0)
@@ -249,7 +256,7 @@ public sealed partial class MobAimSystem : EntitySystem
         }
 
         aim.BurstLeft--;
-        if (aim.BurstLeft > 0)
+        if (aim.BurstLeft > 0 || PointBlank(ent))
             return;
 
         aim.PauseUntil = now + TimeSpan.FromSeconds(_random.NextFloat(aim.PauseMin, aim.PauseMax));
@@ -267,6 +274,7 @@ public sealed partial class MobAimSystem : EntitySystem
     private void OnRoundRestart(RoundRestartCleanupEvent args)
     {
         _lastHit.Clear();
+        _firingOn.Clear();
     }
 
     /// <summary>
@@ -288,10 +296,10 @@ public sealed partial class MobAimSystem : EntitySystem
         if (aim.FirstMiss && aim.FirstShotAt != target)
         {
             aim.FirstShotAt = target;
-            return true;
+            return !PointBlank(ent, ranged);
         }
 
-        if (aim.HitGap <= 0f || !_lastHit.TryGetValue(target, out var struck))
+        if (aim.HitGap <= 0f || PointBlank(ent, ranged) || !_lastHit.TryGetValue(target, out var struck))
             return false;
 
         var gap = aim.HitGap;
@@ -314,6 +322,7 @@ public sealed partial class MobAimSystem : EntitySystem
             return;
 
         var now = _timing.CurTime;
+        UpdateFiringOn(now);
         var query = EntityQueryEnumerator<NPCRangedCombatComponent, MobAimComponent>();
         while (query.MoveNext(out var uid, out var ranged, out var aim))
         {
@@ -330,7 +339,10 @@ public sealed partial class MobAimSystem : EntitySystem
     {
         var aim = ent.Comp;
         var elapsed = (float) (now - aim.FocusAt).TotalSeconds;
-        var engaged = elapsed <= aim.UpdateInterval.TotalSeconds * 2.5 && aim.Target == ranged.Target;
+        // A move or re-plan that put the gun down for a moment keeps the target and its focus.
+        var engaged = elapsed <= MathF.Max((float) aim.UpdateInterval.TotalSeconds * 2.5f,
+                (float) aim.ReengageWindow.TotalSeconds)
+            && aim.Target == ranged.Target;
         aim.FocusAt = now;
 
         if (!engaged)
@@ -342,7 +354,8 @@ public sealed partial class MobAimSystem : EntitySystem
             aim.Target = ranged.Target;
             aim.ReactionOffset ??= _random.NextFloat(0f, aim.ReactionSpread);
             var reaction = _random.NextFloat(aim.ReactionMin, aim.ReactionMax) + aim.ReactionOffset.Value;
-            ranged.ShootDelay = MathF.Max(ranged.ShootDelay, reaction * (1f - aim.Focus));
+            var unseen = OffScreen(ent, ranged.Target) ? aim.OffScreenDelay : 0f;
+            aim.Reaction = reaction * (1f - aim.Focus) + unseen;
         }
         else if (ranged.TargetInLOS && TryComp(ranged.Target, out TransformComponent? targetXform))
         {
@@ -350,7 +363,9 @@ public sealed partial class MobAimSystem : EntitySystem
             var target = _transform.GetMapCoordinates(ranged.Target, targetXform);
             var distance = (target.Position - own.Position).Length();
             var closeness = _senses.IsRushed(ent) ? 1f : aim.CloseRange / MathF.Max(distance, aim.CloseRange);
-            aim.Focus = MathF.Min(1f, aim.Focus + elapsed / aim.RampTime * (1f + aim.CloseRampBonus * closeness));
+            // Only time spent aiming builds focus, not a gap the gun was down.
+            var aimed = MathF.Min(elapsed, (float) aim.UpdateInterval.TotalSeconds * 2.5f);
+            aim.Focus = MathF.Min(1f, aim.Focus + aimed / aim.RampTime * (1f + aim.CloseRampBonus * closeness));
         }
         else
         {
@@ -359,7 +374,12 @@ public sealed partial class MobAimSystem : EntitySystem
             _squad.EndBurst(ent);
         }
 
-        var miss = aim.MissStart + (aim.MissEnd - aim.MissStart) * aim.Focus;
+        // Set on every update, as a re-plan makes the combat component anew with the stock delay.
+        ranged.ShootDelay = aim.Reaction;
+
+        var miss = PointBlank(ent, ranged)
+            ? aim.MissEnd
+            : aim.MissStart + (aim.MissEnd - aim.MissStart) * aim.Focus;
         if (_physicsQuery.TryGetComponent(ranged.Target, out var body))
             miss += aim.SpeedPenalty * body.LinearVelocity.Length();
 
@@ -368,5 +388,35 @@ public sealed partial class MobAimSystem : EntitySystem
 
         miss += aim.SuppressedPenalty * _morale.GetSuppression(ent);
         aim.MissChance = Math.Clamp(miss, 0f, 1f);
+    }
+
+    /// <summary>Whether the target is a player whose screen, which turns with their grid, doesn't show the mob.</summary>
+    private bool OffScreen(Entity<MobAimComponent> ent, EntityUid target)
+    {
+        if (ent.Comp.OffScreenDelay <= 0f || !HasComp<ActorComponent>(target))
+            return false;
+
+        var xform = Transform(target);
+        var own = _transform.GetMapCoordinates(ent);
+        var at = _transform.GetMapCoordinates(target, xform);
+        if (own.MapId != at.MapId)
+            return false;
+
+        var turn = xform.GridUid is { } grid ? _transform.GetWorldRotation(grid) : Angle.Zero;
+        var offset = (-turn).RotateVec(own.Position - at.Position);
+        var half = ent.Comp.ScreenHalf;
+        return MathF.Abs(offset.X) > half.X || MathF.Abs(offset.Y) > half.Y;
+    }
+
+    /// <summary>Whether the gun's target stands within the mob's point-blank range.</summary>
+    private bool PointBlank(Entity<MobAimComponent> ent, NPCRangedCombatComponent? ranged = null)
+    {
+        var range = ent.Comp.PointBlankRange;
+        if (range <= 0f || !Resolve(ent, ref ranged, false) || !TryComp(ranged.Target, out TransformComponent? xform))
+            return false;
+
+        var own = _transform.GetMapCoordinates(ent);
+        var target = _transform.GetMapCoordinates(ranged.Target, xform);
+        return own.MapId == target.MapId && (target.Position - own.Position).LengthSquared() <= range * range;
     }
 }

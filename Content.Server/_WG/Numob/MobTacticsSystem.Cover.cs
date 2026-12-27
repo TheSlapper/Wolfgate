@@ -162,7 +162,10 @@ public sealed partial class MobTacticsSystem
             case CoverPointMode.Cover:
                 stay = !onHazard && !_cover.IsExposed(threat, own, beams);
                 if (stay && (others.Count == 0 || !quiet && now < cover.NextSearch || HiddenFromAll(others, own, cover.Margin)))
+                {
+                    Hold(cover, gridUid, ownTile, now);
                     return new CoverPick(xform.Coordinates, null, false);
+                }
 
                 if (quiet)
                     break;
@@ -173,7 +176,7 @@ public sealed partial class MobTacticsSystem
                 cover.NextSearch = now + cover.SearchCooldown;
                 break;
             case CoverPointMode.Flank:
-                if (now < flank!.NextFlank || now < flank.NextSearch)
+                if (now < flank!.NextFlank || now < flank.NextSearch || Holding(cover, gridUid, ownTile, now))
                     return null;
 
                 if (TryComp<MobSquadComponent>(owner, out var flankSquad)
@@ -202,7 +205,10 @@ public sealed partial class MobTacticsSystem
                 break;
             case CoverPointMode.Wait:
                 if (!onHazard && !_cover.IsExposed(threat, own, beams))
+                {
+                    Hold(cover, gridUid, ownTile, now);
                     return new CoverPick(xform.Coordinates, null, false);
+                }
 
                 if (now < cover.NextSearch)
                     return null;
@@ -220,8 +226,18 @@ public sealed partial class MobTacticsSystem
         TryComp<MobSquadComponent>(owner, out var squad);
         var fire = mode == CoverPointMode.Fire;
         var radius = fire ? (int) MathF.Ceiling(cover.MinThreatDistance + _combat.FireBand(owner, cover.FireBand)) : flank?.Radius ?? cover.Radius;
+        var fireBand = radius;
         var centre = fire ? _map.LocalToTile(gridUid, grid, _transform.ToCoordinates(gridUid, threat)) : ownTile;
         var stride = fire ? cover.FireStride : 1;
+        // Holding cover, a fire point is a peek beside it: every tile within PeekRange, not the band round the threat.
+        var peekOnly = fire && Holding(cover, gridUid, ownTile, now);
+        var holdLocal = _map.GridTileToLocal(gridUid, grid, cover.HoldTile).Position;
+        if (peekOnly)
+        {
+            centre = cover.HoldTile;
+            radius = (int) MathF.Ceiling(cover.PeekRange);
+            stride = 1;
+        }
         var maxRays = fire ? cover.FireRays : cover.Rays;
         var keep = cover.LastPickGrid == gridUid && cover.LastPickMode == mode && now - cover.LastPickAt < cover.KeepTime;
         var avoid = search.Avoid;
@@ -238,7 +254,7 @@ public sealed partial class MobTacticsSystem
             _ => ownThreatDistance - cover.MaxAdvance - 0.5f,
         };
 
-        if (fire && !onHazard && FiresFromHere(owner, own, threat, ownThreatDistance, radius))
+        if (fire && !onHazard && FiresFromHere(owner, own, threat, ownThreatDistance, fireBand))
         {
             _ai.Log(owner, MobDecisionKind.FirePick, own, 0f);
             return new CoverPick(xform.Coordinates, null, false);
@@ -309,7 +325,8 @@ public sealed partial class MobTacticsSystem
                             break;
                         case CoverPointMode.Fire:
                             if (threatDistance < MathF.Min(cover.MinThreatDistance, ownThreatDistance)
-                                || threatDistance > radius)
+                                || threatDistance > fireBand
+                                || peekOnly && (coordinates.Position - holdLocal).Length() > cover.PeekRange)
                                 continue;
 
                             score = -distance - LaneMiss(squad, threat, coordinates, weights.LaneWeight);
@@ -747,6 +764,39 @@ public sealed partial class MobTacticsSystem
         mob.Comp.LastPickTile = _map.LocalToTile(grid, gridComp, target);
         mob.Comp.LastPickMode = mode;
         mob.Comp.LastPickAt = _timing.CurTime;
+        if (mode is CoverPointMode.Cover or CoverPointMode.Wait)
+            Hold(mob.Comp, grid, mob.Comp.LastPickTile, mob.Comp.LastPickAt);
+    }
+
+    /// <summary>Starts a hold at the tile. A hold that ran out starts again only after another hold time.</summary>
+    private static void Hold(MobCoverComponent cover, EntityUid grid, Vector2i tile, TimeSpan now)
+    {
+        if (cover.HoldGrid == grid
+            && (tile - cover.HoldTile).Length <= cover.PeekRange
+            && now < cover.HoldUntil + cover.HoldTime)
+            return;
+
+        cover.HoldGrid = grid;
+        cover.HoldTile = tile;
+        cover.HoldUntil = now + cover.HoldTime;
+    }
+
+    /// <summary>Whether the mob holds the cover it took.</summary>
+    public bool HoldsCover(EntityUid uid)
+    {
+        if (!TryComp<MobCoverComponent>(uid, out var cover))
+            return false;
+
+        var xform = Transform(uid);
+        return xform.GridUid is { } gridUid
+            && TryComp<MapGridComponent>(gridUid, out var grid)
+            && Holding(cover, gridUid, _map.LocalToTile(gridUid, grid, xform.Coordinates), _timing.CurTime);
+    }
+
+    /// <summary>Whether the mob still holds its cover and stands at it or at a peek beside it.</summary>
+    private static bool Holding(MobCoverComponent cover, EntityUid grid, Vector2i ownTile, TimeSpan now)
+    {
+        return cover.HoldGrid == grid && now < cover.HoldUntil && (ownTile - cover.HoldTile).Length <= cover.PeekRange;
     }
 
     /// <summary>Whether the point is hidden from every one of the threats.</summary>

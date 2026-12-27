@@ -1,83 +1,177 @@
 # Numob
 
-Numob runs the behaviour trees for mobs, ship crews and civilian workers. For a small working example, spawn
-`WGMobCivilian` and an anchored `WGCivilianDesk` on the same grid. `MobWorkBoardSystem` assigns desk visits through
-the shared job tree. Use `numob <uid>` to inspect the worker's orders, assignment and break status.
+Numob runs the behaviour trees of mobs, ship crews and civilian workers. Its families, traits and trees are in
+`Resources/Prototypes/_WG/Numob`, and the [guide and glossary](../../../Docs/_WG/Numob/README.md) explain them.
 
-Fully cuffed mobs stop work and can take cover. Reavers protest when a player drags them. On release the mob
-resumes its usual tree. `MobVendorSystem` limits errands to free, authorized refreshments or useful medicine.
-A missed pickup pauses that mob's vending errands for two minutes.
+## Commands and cvars
 
-The admin spawn menu includes `WGTimidGoat`, `WGPatternDragon`, `WGPatternKing` and `WGRouteCleaner`. The
-[guide](../../../Docs/_WG/Numob/README.md#trying-the-examples) covers their traits, phases, action timing and patrol
-routes. Use `numob <uid> why` to inspect the planner, failed routes and encounter timing. Domain-specific families
-live in each module's prototype folder.
+- `numob <uid>`: a mob's AI readout, orders, assignment and break status. `numob <uid> why` adds the planner,
+  failed routes and encounter timing. `numob <uid> motives` shows its motives and how met each need is.
+- `numob stats`: planning and combat counts. `numob barks`: speech and skipped lines.
+- `numob net 60`: counts for a minute which networked components of numob mobs, their gear and their shots change,
+  and about how many bytes that sends (`NumobNetCensusSystem`).
+- `numobcrew board`, `numobcrew fight`, `numobcrew brawl`: test ships for boarding, two crews fighting and a fight
+  of several sides. `numobcrew clear` removes them. They use the same `Crew` family, jobs and boarding rules as a
+  regular encounter.
+- `wg.npc.numob`: on by default, read at spawn. Families with `always` (Crew and Traders among them) run with it off.
+- `wg.npc.numob_convert`: on by default, the kill switch. Converts simple mobs of a family marked `convert` as they
+  spawn.
+- `wg.npc.numob_idle_mode`: `lowpower` keeps idle patrols moving.
+- `wg.npc.numob_overlay`: client cvar, the admin overlay for reading a mob.
 
-A mob with `Numob` runs its family's root task, by default
-`WGNumobCompound`, and gets its behaviour from that family's traits in `Resources/Prototypes/_WG/Numob`: cover,
-flanking, fire in turns, holding fire when an ally is in the line, kits and reloading, morale, packs, herds and barks.
-`wg.npc.numob_convert` (on by default, the kill switch) converts simple mobs of a family marked `convert` as they
-spawn. `wg.npc.numob` defaults to on and is read at spawn. Families with `always` (including Crew and Traders) run even when it is off. A mob's
-family is picked again when its factions change (`NpcFactionsChangedEvent`). Admins read a mob with `numob <uid>`
-and the `wg.npc.numob_overlay` client cvar. The guide and glossary are in `Docs/_WG/Numob/README.md`.
+## Families, traits and slots
 
-Needs (`mob_needs.yml`, `MobNeedSystem`): a need such as opening a dead door, mending, rebuilding, putting out a fire
-or refuelling lists its means by what a thing does (components, tool qualities, a reagent the target reacts to), never
-by name. `TryMeet` picks the cheapest the mob can have: carried, or fetched from loose items, bags, lockers or a fallen
-ally, at its cost plus the walk. Steering and crew jobs ask it directly. A mob with the `SolvesNeeds` trait can post a
-need and fetch for it (`WGNumobNeedCompound`).
-
-The `Intelligent` trait bundles the decision framework, and each part is a trait of its own: `SolvesNeeds`,
-`KnowsSelf` (`MobSelfSystem`: what its body and gear let it do now, read by `MobCanPrecondition` and by
-`IMobJob.Requires`), `KnowsPlaces` (`MobRoomsSystem`: rooms and doors of its home grid, so near means near by the way
-it would walk) and `HasDrives` (`MobDrivesComponent`: jobs within a category are weighed by priority, urgency,
-confidence, preference and distance, with a margin before it drops the one it is on). Families list it themselves.
-All of it is server only.
-
-`MobSensesSystem` holds the one `GunShotEvent` subscription on guns and raises
-`MobGunHeardEvent` broadcast, which the Remade director listens to, since only one system may subscribe to it.
-`MobAimSystem` counts bursts and paces semi-auto fire on `MobFiredEvent` so a refused shot costs no trigger delay.
-The `Aims` trait gives ordinary humanoids 4–7 shots per burst with independently rolled 0.25–0.6 second pauses.
-Crew use their effective skill. Only the last ammunition reserve shortens bursts to their minimum.
-
-Fauna projectile abilities, such as a puker's long shot, go through `FaunaShotAttemptEvent` (`Content.Server/_WG/Fauna`),
-which numob cancels when an ally is in the line. Animals and humanoids stay off hazard tiles (the `mobHazardSet`
-prototype, harmful air, and tiles where a mob was just hurt by its surroundings), walk off one they stand in and roll
-out a fire. Their paths go round hazards through the opt-in `PathFlags.AvoidHazards`, which no other NPC sets.
-Humanoids with `MobWindowCare` don't shoot, grenade or smash a window with air on one side and vacuum on the other,
-unless they are under attack. Suicidal mobs turn it off. Steering asks it through a marked block in
-`NPCSteeringSystem.Obstacles.cs`. That block also makes an NPC smash obstacles with the melee weapon it
-holds.
-
-Developers edit the trees and family roots in the local editor `Tools/_WG/Numob/editor/serve.py`, which also opens
-every other module's HTN trees. The errand nodes (`HTN/PrimitiveTasks/Operators/Errands`, `MobErrandSystem`: find a
-thing, pick it up, use it on something, sit, vend, eat, wait) are for any NPC. Ship crews build their breaks and
-tidying from them. Directors and other systems command
-an HTN mob through `MobCommandSystem` (move, retreat, hold, follow, attack, stand down), each command with an issuer
-and an optional time limit, if its root carries the command branches (`TakesCommands`). Roots read it with
-`MobCommandPrecondition`. A mob's knowledge of hostiles is its senses' `Known`. Other modules tell it of one only
-through `MobSensesSystem.Report`, and judge its candidates through the broadcast `MobJudgeHostileEvent` on a mob with
-`MobRules` (Engage, Hold or Ignore, the strictest wins). Families also feud through `hostileTo`, `alliedWith` and
-`spares`. Ship crews are numob mobs of the `Crew` family on their own root, fighting through the shared
-`WGNumobCombatCompound`, with numob's draw and holster, overwatch, EVA, calm treatment, ally aid and rally retreat.
-Killable traders are the `Traders` family, run off by numob's wary and morale states. Aerumna's wild xenonids are
-the `WildXenonids` family: with `TakesHosts` (`MobHostSystem`, job `TakeHost`) a xeno drags a downed host to the
-nearest grown egg and lets go beside it, and never fights a nested host. Points a mob remembers are stored
-relative to the grid under them (`NumobSystem.Anchor`), so they move and turn with a ship without any per-tick update.
+A mob with `Numob` runs its family's root task, by default `WGNumobCompound`, and gets its behaviour from the
+family's traits: cover, flanking, fire in turns, holding fire when an ally is in the line, kits and reloading,
+morale, packs, herds and barks. A mob's family is picked again when its factions change
+(`NpcFactionsChangedEvent`). Domain-specific families live in each module's prototype folder.
 
 Traits add branches to the root's slot compounds (`WGNumobSlotReflex`, `Combat`, `Duty`, `Idle`) through their
 `slots`, filled by `MobTraitSlotSystem`, so a module adds behaviour without editing the root. Death keeps a mob's
 traits and raises `MobStandDownEvent`. `MobTraitsRemovedEvent` and `MobActivatedEvent` tell modules when a brain is
-taken off or woken. Gun questions (has a gun, clear shot, firing band, distance) are `MobCombatSystem`'s. Jobs
-(`IMobJob`), claims (`MobErrandSystem`) and the work board's breaks are shared by mobs, crews and civilians.
+taken off or woken.
 
-Distant idle mobs sleep by default. Off-screen chores continue at a reduced rate, and combat and emergencies
-keep mobs fully awake. Set `wg.npc.numob_idle_mode` to `lowpower` to keep idle patrols moving. The planner
-shares branch checkpoints until a write so looking through nested alternatives costs fewer dictionary copies.
+## Senses and hostiles
 
-Use `numobcrew board` to try boarding, `numobcrew fight` to watch two crews and `numobcrew clear` to remove
-the test ships. These ships use the same `Crew` family, jobs and boarding rules as a regular encounter.
-`numob stats` reports planning and combat counts. `numob barks` reports speech and skipped lines.
+A mob's knowledge of hostiles is its senses' `Known`. Other modules tell it of one through
+`MobSensesSystem.Report`, and an Attack command's target reaches it too. They judge its candidates through the
+broadcast `MobJudgeHostileEvent` on a mob with `MobRules` (Engage, Hold or Ignore, the strictest wins). Families
+also feud through `hostileTo`, `alliedWith` and `spares`.
+
+`MobSensesSystem` holds the one `GunShotEvent` subscription on guns and raises `MobGunHeardEvent` broadcast, which
+the Remade director listens to, since only one system may subscribe to it. Points a mob remembers are stored
+relative to the grid under them (`NumobSystem.Anchor`), so they move and turn with a ship without any per-tick
+update.
+
+## Combat
+
+Gun questions (has a gun, clear shot, firing band, distance) are `MobCombatSystem`'s. `MobAimSystem` counts bursts
+and paces semi-auto fire on `MobFiredEvent` so a refused shot costs no trigger delay. The `Aims` trait gives
+ordinary humanoids 4 to 7 shots per burst with independently rolled pauses of 0.15 to 0.3 seconds. Crew use their
+effective skill. A mob waits out its reaction once per target, before its first shot, and longer when the player's
+screen doesn't show it (`offScreenDelay`). It keeps firing at a hostile it sees while its next plan is worked out
+(`MobAimSystem.KeepFiring`). Only the last ammunition reserve shortens bursts to their minimum. A squad member holding its
+cover asks for no advance until the hold runs out.
+
+Fauna projectile abilities, such as a puker's long shot, go through `FaunaShotAttemptEvent`
+(`Content.Server/_WG/Fauna`), which numob cancels when an ally is in the line.
+
+Humanoids with `MobWindowCare` don't shoot, grenade or smash a window with air on one side and vacuum on the other,
+unless they are under attack. Suicidal mobs turn it off. Steering asks it through a marked block in
+`NPCSteeringSystem.Obstacles.cs`. Other marked blocks there make an NPC smash obstacles with the melee weapon it
+holds.
+
+## Hazards and air
+
+Animals and humanoids stay off hazard tiles (the `mobHazardSet` prototype, harmful air, and tiles where a mob was
+just hurt by its surroundings), walk off one they stand in and roll out a fire. Their paths go round hazards
+through the opt-in `PathFlags.AvoidHazards`, which no other NPC sets.
+
+Smoke or vacuum alone doesn't stop a mob carrying a tank: it goes on internals at the edge and walks on. A suit
+helmet that is down goes up first. A nearly empty tank is swapped for a spare lying loose or stored in a locker
+aboard. On a deck with no gravity a mob puts on the magboots it carries.
+
+Humanoids climb over tables and railings where that is the shorter way (the `Vaults` trait), but not while pulling
+someone.
+
+## Wrecks
+
+A mob with the `SearchesWrecks` trait, a jetpack, a sealed suit and air fetches things from wrecks and open space near
+its ship (`MobWreckSystem`, the `Wreck` job): medicine when someone aboard is hurt and there is none left, then what it
+loots, loose, in lockers or on the dead. `MobWrecks.range` is how far from its hull it goes, 40 tiles by default.
+
+A wreck is a piece broken off a ship, or a ship knocked out for good, with nobody else alive aboard. Stations and
+protected grids are never searched. The mob turns back on low air, a hostile, a call to battle stations or its ship
+getting under way.
+
+## Crew outside
+
+A ship out of a fight stops for up to 2 minutes for crew flying within 150 m of it, and nobody starts a repair outside
+while it travels.
+
+## Needs and the Intelligent traits
+
+A need (`mob_needs.yml`, `MobNeedSystem`), such as opening a dead door, mending, rebuilding, putting out a fire or
+refuelling, lists its means by what a thing does (components, tool qualities, a reagent the target reacts to),
+never by name. `TryMeet` picks the cheapest the mob can have: bare hands where they do, something carried, or
+something fetched from loose items, bags, lockers or a downed ally, at its cost plus the walk. Steering and crew
+jobs ask it directly. A mob with the `SolvesNeeds` trait can post a need and fetch for it (`WGNumobNeedCompound`).
+
+The `Intelligent` trait bundles the decision framework, and each part is a trait of its own. Families list it
+themselves. All of it is server only.
+
+- `SolvesNeeds`: as above.
+- `KnowsSelf` (`MobSelfSystem`): what its body and gear let it do now, read by `MobCanPrecondition` and by
+  `IMobJob.Requires`.
+- `KnowsPlaces` (`MobRoomsSystem`): rooms and doors of its home grid, so near means near by the way it would walk.
+- `HasDrives` (`MobDrivesComponent`): jobs within a category are weighed by priority, urgency, confidence,
+  preference and distance, with a margin before it drops the one it is on.
+- `Eva` (`MobEva`, `MobEvaGear`): gear a body can't wear or doesn't need is never fetched.
+
+## Motives
+
+Motives (`MobMotiveSystem`, prototype `mobMotive` in `mob_motives.yml`) say what a family's mobs want, apart from
+what their traits let them do. A family lists them under `motives:`. A family with no motive acts on everything it
+can do. Each motive gives:
+
+- A purpose (Guard, Raid, Crew, Civilian or Survive) with a fallback chain for when the mob is stranded.
+- Values per need (Health, Hunger, Thirst, Allies, Loot, Ship) with a weight. Health, Hunger and Thirst also take
+  a `want` level where the mob starts acting and an `enough` level where it stops.
+- Refusals (Cuffed, Dragged, Stripped) answered with Fight, Flee or BreakFree.
+
+`MobWantsPrecondition` gates an HTN branch on an act, and `MobMotiveSystem.Worth` is the same check from C#. Job
+scores take the weight of the need a job serves. Patrol, looting, aid and EVA don't ask motives: a new user is one
+`Worth` call or one `MobWantsPrecondition`.
+
+A mob with a purpose leaves the hull only for a reason (adrift, an outside job, a hostile or an ally out there,
+`MobOutsideReasonEvent`). Cut off from its home it heads back. With its home grid destroyed it takes the nearest
+grid with a free airlock as home and opens it by its access. A stranded mob radios for help
+(`MobMotiveSystem.Purpose`). One stranded adrift with no way to move in space, or down on a wreck or adrift, is towed
+in by an ally that can fly (`MobRescueSystem.Outside`).
+
+Refusals step away from a cuffing or stripping, pull out of a drag, and with BreakFree slip cuffs once no hostile
+has been in sight for 10 s (`MobMotiveSystem.Refusals`). Fully cuffed mobs stop work and can take cover. A cuffed
+mob whose motives refuse being dragged protests when a player drags it. On release the mob resumes its usual tree.
+
+## Jobs, errands and commands
+
+Jobs (`IMobJob`), claims (`MobErrandSystem`) and the work board's breaks are shared by mobs, crews and civilians.
+The errand nodes (`HTN/PrimitiveTasks/Operators/Errands`: find a thing, pick it up, use it on something, sit,
+vend, eat, wait) are for any NPC. Ship crews build their breaks and tidying from them. `MobVendorSystem` limits
+vending errands to free, authorized refreshments or useful medicine. A missed pickup pauses that mob's vending
+errands for two minutes.
+
+Directors and other systems command an HTN mob through `MobCommandSystem` (move, retreat, hold, follow, attack,
+stand down), each command with an issuer and an optional time limit, if its root carries the command branches
+(`TakesCommands`). Roots read it with `MobCommandPrecondition`.
+
+## Sleep
+
+Distant idle mobs sleep by default. Off-screen chores continue at a reduced rate, and combat and emergencies keep
+mobs fully awake. An asleep or low-energy numob doesn't breathe. One put to sleep by a forced sleep wakes when it
+ends.
+
+## Families in other modules
+
+- **Ship crews**: the `Crew` family on its own root, fighting through the shared `WGNumobCombatCompound`, with
+  numob's draw and holster, overwatch, EVA, calm treatment, ally aid and rally retreat.
+- **Traders**: killable traders are the `Traders` family, run off by numob's wary and morale states.
+- **Wild xenonids**: Aerumna's are the `WildXenonids` family. With `TakesHosts` (`MobHostSystem`, job `TakeHost`)
+  a xeno drags a downed host to the nearest grown egg and nests it on a resin wall there, or lets go beside the
+  egg where there is none. It never fights a nested host.
+- **Civilians**: a `WGMobCivilian` works an anchored `WGCivilianDesk` on its grid. `MobWorkBoardSystem` assigns
+  desk visits through the shared job tree.
+- **Example mobs** in the admin spawn menu: `WGTimidGoat`, `WGPatternDragon`, `WGPatternKing` and
+  `WGRouteCleaner`. The [guide](../../../Docs/_WG/Numob/README.md#trying-the-examples) covers their traits,
+  phases, action timing and patrol routes.
+
+## Editing trees
+
+Developers edit the trees and family roots in the local editor `Tools/_WG/Numob/editor/serve.py`, which also opens
+every other module's HTN trees. The planner shares branch checkpoints until a write, so looking through nested
+alternatives costs fewer dictionary copies.
+
+## Credits
 
 TheSlapper's [Wolfgate #1072 update](https://github.com/VanguardControl/Wolfgate/pull/1072/commits/3b3e223db3d4d83f378a1d59b15a100d9d25b685)
 adds the arena revision, specialist families, aid, supply searches, routines, combat changes and diagnostics.
@@ -98,6 +192,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/ActiveMeleeFootworkComponent.cs`](ActiveMeleeFootworkComponent.cs)
 - [`Content.Server/_WG/Numob/HTN/IMobStroll.cs`](HTN/IMobStroll.cs)
 - [`Content.Server/_WG/Numob/HTN/MobPlan.cs`](HTN/MobPlan.cs)
+- [`Content.Server/_WG/Numob/HTN/MobRefreshmentCon.cs`](HTN/MobRefreshmentCon.cs)
 - [`Content.Server/_WG/Numob/HTN/MobTargetUnclaimedCon.cs`](HTN/MobTargetUnclaimedCon.cs)
 - [`Content.Server/_WG/Numob/HTN/NumobBlackboard.cs`](HTN/NumobBlackboard.cs)
 - [`Content.Server/_WG/Numob/HTN/NumobKey.cs`](HTN/NumobKey.cs)
@@ -157,6 +252,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobUnderFirePrecondition.cs`](HTN/Preconditions/MobUnderFirePrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobUnreachableHostilePrecondition.cs`](HTN/Preconditions/MobUnreachableHostilePrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobWaitingPrecondition.cs`](HTN/Preconditions/MobWaitingPrecondition.cs)
+- [`Content.Server/_WG/Numob/HTN/Preconditions/MobWantsPrecondition.cs`](HTN/Preconditions/MobWantsPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/MobWaryPrecondition.cs`](HTN/Preconditions/MobWaryPrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/Preconditions/TargetReachablePrecondition.cs`](HTN/Preconditions/TargetReachablePrecondition.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Errands/MobClaimOperator.cs`](HTN/PrimitiveTasks/Operators/Errands/MobClaimOperator.cs)
@@ -189,6 +285,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFindPlaceOperator.cs`](HTN/PrimitiveTasks/Operators/MobFindPlaceOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFindRestockOperator.cs`](HTN/PrimitiveTasks/Operators/MobFindRestockOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFindThrowAidOperator.cs`](HTN/PrimitiveTasks/Operators/MobFindThrowAidOperator.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFinishPryOperator.cs`](HTN/PrimitiveTasks/Operators/MobFinishPryOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFireMoveOperator.cs`](HTN/PrimitiveTasks/Operators/MobFireMoveOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFreeOperator.cs`](HTN/PrimitiveTasks/Operators/MobFreeOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobGiveUpOperator.cs`](HTN/PrimitiveTasks/Operators/MobGiveUpOperator.cs)
@@ -242,6 +339,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickRegroupOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickRegroupOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickSearchOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickSearchOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickShadowOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickShadowOperator.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickStepAwayOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickStepAwayOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPickWanderOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPickWanderOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobPointOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobPointOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/Points/MobRouteOperator.cs`](HTN/PrimitiveTasks/Operators/Points/MobRouteOperator.cs)
@@ -255,6 +353,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/MobAidSystem.cs`](MobAidSystem.cs)
 - [`Content.Server/_WG/Numob/MobAimComponent.cs`](MobAimComponent.cs)
 - [`Content.Server/_WG/Numob/MobAimSystem.cs`](MobAimSystem.cs)
+- [`Content.Server/_WG/Numob/MobAimSystem.Planning.cs`](MobAimSystem.Planning.cs)
 - [`Content.Server/_WG/Numob/MobAreaComponent.cs`](MobAreaComponent.cs)
 - [`Content.Server/_WG/Numob/MobAreaMarkerComponent.cs`](MobAreaMarkerComponent.cs)
 - [`Content.Server/_WG/Numob/MobAreaSystem.cs`](MobAreaSystem.cs)
@@ -315,9 +414,12 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/MobInventorySystem.Guns.cs`](MobInventorySystem.Guns.cs)
 - [`Content.Server/_WG/Numob/MobInventorySystem.Hands.cs`](MobInventorySystem.Hands.cs)
 - [`Content.Server/_WG/Numob/MobInventorySystem.Kit.cs`](MobInventorySystem.Kit.cs)
+- [`Content.Server/_WG/Numob/MobInventorySystem.Memory.cs`](MobInventorySystem.Memory.cs)
 - [`Content.Server/_WG/Numob/MobInventorySystem.Reload.cs`](MobInventorySystem.Reload.cs)
 - [`Content.Server/_WG/Numob/MobItemUseComponent.cs`](MobItemUseComponent.cs)
 - [`Content.Server/_WG/Numob/MobItemUseSystem.cs`](MobItemUseSystem.cs)
+- [`Content.Server/_WG/Numob/MobItemUseSystem.Refreshment.cs`](MobItemUseSystem.Refreshment.cs)
+- [`Content.Server/_WG/Numob/MobItemUseSystem.Wrecks.cs`](MobItemUseSystem.Wrecks.cs)
 - [`Content.Server/_WG/Numob/MobJobSystem.cs`](MobJobSystem.cs)
 - [`Content.Server/_WG/Numob/MobKeepDistanceComponent.cs`](MobKeepDistanceComponent.cs)
 - [`Content.Server/_WG/Numob/MobLeaderComponent.cs`](MobLeaderComponent.cs)
@@ -326,8 +428,10 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/MobLightsSystem.cs`](MobLightsSystem.cs)
 - [`Content.Server/_WG/Numob/MobLootComponent.cs`](MobLootComponent.cs)
 - [`Content.Server/_WG/Numob/MobLootSystem.cs`](MobLootSystem.cs)
+- [`Content.Server/_WG/Numob/MobLootSystem.Wrecks.cs`](MobLootSystem.Wrecks.cs)
 - [`Content.Server/_WG/Numob/MobLurkComponent.cs`](MobLurkComponent.cs)
 - [`Content.Server/_WG/Numob/MobLurkSystem.cs`](MobLurkSystem.cs)
+- [`Content.Server/_WG/Numob/MobMealMaskSystem.cs`](MobMealMaskSystem.cs)
 - [`Content.Server/_WG/Numob/MobMeleeFootworkComponent.cs`](MobMeleeFootworkComponent.cs)
 - [`Content.Server/_WG/Numob/MobMeleeReactComponent.cs`](MobMeleeReactComponent.cs)
 - [`Content.Server/_WG/Numob/MobMeleeReactSystem.cs`](MobMeleeReactSystem.cs)
@@ -337,7 +441,12 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/MobMercySystem.cs`](MobMercySystem.cs)
 - [`Content.Server/_WG/Numob/MobMoraleComponent.cs`](MobMoraleComponent.cs)
 - [`Content.Server/_WG/Numob/MobMoraleSystem.cs`](MobMoraleSystem.cs)
+- [`Content.Server/_WG/Numob/MobMotiveComponent.cs`](MobMotiveComponent.cs)
+- [`Content.Server/_WG/Numob/MobMotiveSystem.cs`](MobMotiveSystem.cs)
+- [`Content.Server/_WG/Numob/MobMotiveSystem.Purpose.cs`](MobMotiveSystem.Purpose.cs)
+- [`Content.Server/_WG/Numob/MobMotiveSystem.Refusals.cs`](MobMotiveSystem.Refusals.cs)
 - [`Content.Server/_WG/Numob/MobNavigationSystem.cs`](MobNavigationSystem.cs)
+- [`Content.Server/_WG/Numob/MobNavigationSystem.Outside.cs`](MobNavigationSystem.Outside.cs)
 - [`Content.Server/_WG/Numob/MobNeedPrototype.cs`](MobNeedPrototype.cs)
 - [`Content.Server/_WG/Numob/MobNeedsComponent.cs`](MobNeedsComponent.cs)
 - [`Content.Server/_WG/Numob/MobNeedSystem.cs`](MobNeedSystem.cs)
@@ -362,6 +471,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/MobPullBackSystem.cs`](MobPullBackSystem.cs)
 - [`Content.Server/_WG/Numob/MobRescueComponent.cs`](MobRescueComponent.cs)
 - [`Content.Server/_WG/Numob/MobRescueSystem.cs`](MobRescueSystem.cs)
+- [`Content.Server/_WG/Numob/MobRescueSystem.Outside.cs`](MobRescueSystem.Outside.cs)
 - [`Content.Server/_WG/Numob/MobRetaliateEvent.cs`](MobRetaliateEvent.cs)
 - [`Content.Server/_WG/Numob/MobRoomSenseComponent.cs`](MobRoomSenseComponent.cs)
 - [`Content.Server/_WG/Numob/MobRoomsSystem.cs`](MobRoomsSystem.cs)
@@ -399,7 +509,9 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/MobTraitSlotSystem.cs`](MobTraitSlotSystem.cs)
 - [`Content.Server/_WG/Numob/MobTreatProgress.cs`](MobTreatProgress.cs)
 - [`Content.Server/_WG/Numob/MobUtilityConsideration.cs`](MobUtilityConsideration.cs)
+- [`Content.Server/_WG/Numob/MobVaultComponent.cs`](MobVaultComponent.cs)
 - [`Content.Server/_WG/Numob/MobVendorSystem.cs`](MobVendorSystem.cs)
+- [`Content.Server/_WG/Numob/MobWakeSystem.cs`](MobWakeSystem.cs)
 - [`Content.Server/_WG/Numob/MobWaryComponent.cs`](MobWaryComponent.cs)
 - [`Content.Server/_WG/Numob/MobWarySystem.cs`](MobWarySystem.cs)
 - [`Content.Server/_WG/Numob/MobWeaponKitPrototype.cs`](MobWeaponKitPrototype.cs)
@@ -408,32 +520,42 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/MobWorkBoardSystem.cs`](MobWorkBoardSystem.cs)
 - [`Content.Server/_WG/Numob/MobWorkOutputComponent.cs`](MobWorkOutputComponent.cs)
 - [`Content.Server/_WG/Numob/MobWorkOutputSystem.cs`](MobWorkOutputSystem.cs)
+- [`Content.Server/_WG/Numob/MobWrecksComponent.cs`](MobWrecksComponent.cs)
+- [`Content.Server/_WG/Numob/MobWreckSystem.cs`](MobWreckSystem.cs)
+- [`Content.Server/_WG/Numob/MobWreckSystem.Job.cs`](MobWreckSystem.Job.cs)
 - [`Content.Server/_WG/Numob/NPCBlackboard.Checkpoint.cs`](NPCBlackboard.Checkpoint.cs)
 - [`Content.Server/_WG/Numob/NPCCombatSystem.Numob.cs`](NPCCombatSystem.Numob.cs)
 - [`Content.Server/_WG/Numob/NPCRetaliationSystem.Numob.cs`](NPCRetaliationSystem.Numob.cs)
 - [`Content.Server/_WG/Numob/NPCStayAwakeEvent.cs`](NPCStayAwakeEvent.cs)
 - [`Content.Server/_WG/Numob/NPCSystem.Sleep.cs`](NPCSystem.Sleep.cs)
+- [`Content.Server/_WG/Numob/NPCSystem.WakeLater.cs`](NPCSystem.WakeLater.cs)
 - [`Content.Server/_WG/Numob/NumobCommand.cs`](NumobCommand.cs)
 - [`Content.Server/_WG/Numob/NumobComponent.cs`](NumobComponent.cs)
 - [`Content.Server/_WG/Numob/NumobConvertMapComponent.cs`](NumobConvertMapComponent.cs)
 - [`Content.Server/_WG/Numob/NumobDebugSystem.cs`](NumobDebugSystem.cs)
 - [`Content.Server/_WG/Numob/NumobDemoCommand.cs`](NumobDemoCommand.cs)
 - [`Content.Server/_WG/Numob/NumobEvents.cs`](NumobEvents.cs)
+- [`Content.Server/_WG/Numob/NumobNetCensusSystem.cs`](NumobNetCensusSystem.cs)
 - [`Content.Server/_WG/Numob/NumobRequirementsSystem.cs`](NumobRequirementsSystem.cs)
 - [`Content.Server/_WG/Numob/NumobRequirementsSystem.Jobs.cs`](NumobRequirementsSystem.Jobs.cs)
 - [`Content.Server/_WG/Numob/NumobSystem.Allies.cs`](NumobSystem.Allies.cs)
 - [`Content.Server/_WG/Numob/NumobSystem.cs`](NumobSystem.cs)
 - [`Content.Server/_WG/Numob/NumobSystem.Difficulty.cs`](NumobSystem.Difficulty.cs)
 - [`Content.Server/_WG/Numob/NumobSystem.Hurt.cs`](NumobSystem.Hurt.cs)
+- [`Content.Server/_WG/Numob/NumobSystem.ItemIndex.cs`](NumobSystem.ItemIndex.cs)
+- [`Content.Server/_WG/Numob/NumobSystem.LookupCache.cs`](NumobSystem.LookupCache.cs)
 - [`Content.Server/_WG/Numob/NumobSystem.Metrics.cs`](NumobSystem.Metrics.cs)
 - [`Content.Server/_WG/Numob/NumobSystem.Points.cs`](NumobSystem.Points.cs)
 - [`Content.Server/_WG/Numob/NumobSystem.Restraints.cs`](NumobSystem.Restraints.cs)
 - [`Content.Server/_WG/Numob/NumobSystem.Sleep.cs`](NumobSystem.Sleep.cs)
+- [`Content.Server/_WG/Numob/NumobSystem.Smash.cs`](NumobSystem.Smash.cs)
 - [`Content.Server/_WG/Numob/NumobSystem.Stand.cs`](NumobSystem.Stand.cs)
 - [`Content.Server/_WG/Numob/NumobSystem.Trace.cs`](NumobSystem.Trace.cs)
+- [`Content.Server/_WG/Numob/NumobSystem.Vault.cs`](NumobSystem.Vault.cs)
 - [`Content.Server/_WG/Numob/NumobSystem.WalkTrace.cs`](NumobSystem.WalkTrace.cs)
 - [`Content.Server/_WG/Numob/PathfindingSystem.Hazards.cs`](PathfindingSystem.Hazards.cs)
 - [`Content.Server/_WG/Numob/PathfindingSystem.Navmesh.cs`](PathfindingSystem.Navmesh.cs)
+- [`Content.Server/_WG/Numob/PathfindingSystem.Smash.cs`](PathfindingSystem.Smash.cs)
 - [`Content.Server/_WG/Numob/Ship/MobSpaceMoveSystem.cs`](Ship/MobSpaceMoveSystem.cs)
 - [`Content.Server/_WG/Numob/Ship/NumobCrewCommand.cs`](Ship/NumobCrewCommand.cs)
 - [`Content.Server/_WG/Numob/Ship/NumobCrewTestComponent.cs`](Ship/NumobCrewTestComponent.cs)
@@ -445,11 +567,14 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/Steering/NPCSteeringSystem.Unstick.cs`](Steering/NPCSteeringSystem.Unstick.cs)
 - [`Content.Server/_WG/Numob/Steering/NPCSteeringSystem.Walk.cs`](Steering/NPCSteeringSystem.Walk.cs)
 - [`Content.Server/_WG/Numob/Steering/PathfindingSystem.Shove.cs`](Steering/PathfindingSystem.Shove.cs)
+- [`Content.Server/_WG/Numob/WGStampedCollections.cs`](WGStampedCollections.cs)
 
 ### Shared
 
 - [`Content.Shared/_WG/Numob/MobFootstepEvent.cs`](../../../Content.Shared/_WG/Numob/MobFootstepEvent.cs)
+- [`Content.Shared/_WG/Numob/MobItemIndexPrototype.cs`](../../../Content.Shared/_WG/Numob/MobItemIndexPrototype.cs)
 - [`Content.Shared/_WG/Numob/MobMoraleSignalComponent.cs`](../../../Content.Shared/_WG/Numob/MobMoraleSignalComponent.cs)
+- [`Content.Shared/_WG/Numob/MobMotivePrototype.cs`](../../../Content.Shared/_WG/Numob/MobMotivePrototype.cs)
 - [`Content.Shared/_WG/Numob/NpcFactionsChangedEvent.cs`](../../../Content.Shared/_WG/Numob/NpcFactionsChangedEvent.cs)
 - [`Content.Shared/_WG/Numob/NumobDebugEvents.cs`](../../../Content.Shared/_WG/Numob/NumobDebugEvents.cs)
 
@@ -508,10 +633,15 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Resources/Prototypes/_WG/Numob/mob_difficulty.yml`](../../../Resources/Prototypes/_WG/Numob/mob_difficulty.yml)
 - [`Resources/Prototypes/_WG/Numob/mob_families.yml`](../../../Resources/Prototypes/_WG/Numob/mob_families.yml)
 - [`Resources/Prototypes/_WG/Numob/mob_hazards.yml`](../../../Resources/Prototypes/_WG/Numob/mob_hazards.yml)
+- [`Resources/Prototypes/_WG/Numob/mob_item_index.yml`](../../../Resources/Prototypes/_WG/Numob/mob_item_index.yml)
 - [`Resources/Prototypes/_WG/Numob/mob_kits.yml`](../../../Resources/Prototypes/_WG/Numob/mob_kits.yml)
+- [`Resources/Prototypes/_WG/Numob/mob_motives.yml`](../../../Resources/Prototypes/_WG/Numob/mob_motives.yml)
 - [`Resources/Prototypes/_WG/Numob/mob_needs.yml`](../../../Resources/Prototypes/_WG/Numob/mob_needs.yml)
 - [`Resources/Prototypes/_WG/Numob/mob_places.yml`](../../../Resources/Prototypes/_WG/Numob/mob_places.yml)
+- [`Resources/Prototypes/_WG/Numob/mob_refreshment.yml`](../../../Resources/Prototypes/_WG/Numob/mob_refreshment.yml)
+- [`Resources/Prototypes/_WG/Numob/mob_refusals.yml`](../../../Resources/Prototypes/_WG/Numob/mob_refusals.yml)
 - [`Resources/Prototypes/_WG/Numob/mob_spawners.yml`](../../../Resources/Prototypes/_WG/Numob/mob_spawners.yml)
+- [`Resources/Prototypes/_WG/Numob/mob_stranded.yml`](../../../Resources/Prototypes/_WG/Numob/mob_stranded.yml)
 - [`Resources/Prototypes/_WG/Numob/mob_traits.yml`](../../../Resources/Prototypes/_WG/Numob/mob_traits.yml)
 - [`Resources/Prototypes/_WG/Numob/morale_signals.yml`](../../../Resources/Prototypes/_WG/Numob/morale_signals.yml)
 - [`Resources/Prototypes/_WG/Numob/numob.yml`](../../../Resources/Prototypes/_WG/Numob/numob.yml)
@@ -567,6 +697,9 @@ source commit or PR. Code AGPL-3.0, no assets.
   - tests run with numob on
   - tests read the mobs' decision counts
 - [`Content.Server/_Onyx/Wounds/WoundHealingSystem.cs`](../../_Onyx/Wounds/WoundHealingSystem.cs): Let an NPC's treatment, of itself or another, resolve a wound apart from its combat aim.
+- [`Content.Server/Body/Systems/RespiratorSystem.cs`](../../Body/Systems/RespiratorSystem.cs)
+  - resting numobs don't breathe
+  - an asleep or low-energy numob doesn't breathe
 - [`Content.Server/NPC/HTN/HTNPlanJob.cs`](../../NPC/HTN/HTNPlanJob.cs)
   - retain diagnostics and path failures on the planning attempt
   - allocate diagnostics only when requested
@@ -599,7 +732,9 @@ source commit or PR. Code AGPL-3.0, no assets.
   - a shut blast door is a wall to paths that know it
   - access-aware NPCs may plan through readers and check permission at the door.
   - a loose crate costs a shove, so shoving NPCs go round it when they can.
+  - a numob pays the time it takes to break it, and won't plan a wall it can't
 - [`Content.Server/NPC/Pathfinding/PathfindingSystem.cs`](../../NPC/Pathfinding/PathfindingSystem.cs)
+  - a numob prices smashing by its own melee
   - opt-in NPCs try their access before prying doors.
   - opt-in NPCs shove loose crates off their path.
   - opt-in NPCs route round hazards such as lava.
@@ -619,6 +754,7 @@ source commit or PR. Code AGPL-3.0, no assets.
   - opt-in, hazard tiles such as lava cost more so the path goes round them.
   - opt-in, a closed door nobody opens by hand, bump or pry (a blast door) is a wall.
   - opt-in, a mob that moves in space may path over open space beside a grid, at a higher cost.
+- [`Content.Server/NPC/Pathfinding/PathRequest.cs`](../../NPC/Pathfinding/PathRequest.cs): the requester's melee damage per second, so smashing costs what it takes this mob (0: upstream)
 - [`Content.Server/NPC/Systems/NPCCombatSystem.Melee.cs`](../../NPC/Systems/NPCCombatSystem.Melee.cs): a numob in weapon reach swings even when its path is stale or blocked.
 - [`Content.Server/NPC/Systems/NPCCombatSystem.Ranged.cs`](../../NPC/Systems/NPCCombatSystem.Ranged.cs)
   - no shooting while Downed, crit, stunned or asleep
@@ -628,6 +764,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/NPC/Systems/NPCSteeringSystem.Context.cs`](../../NPC/Systems/NPCSteeringSystem.Context.cs)
   - a loose crate on the node is shoved, not walked into
   - compare both bodies for every NPC; the engine helper reads the first fixtures twice.
+  - a path over floor that changed since, such as by a door opening, is replaced on the way
   - hazard-aware mobs out of a fight hold short of a tile that would hurt them, or arrive there
   - stop blended input while access-aware NPCs settle at an obstacle.
   - stuck mobs stop short of a held spot or step aside, as a repath runs back into the same body
@@ -646,6 +783,9 @@ source commit or PR. Code AGPL-3.0, no assets.
   - mobs with window care don't smash a window that would vent the room
   - attack with the weapon the component is on
   - between two swings the smash is still going, not failed
+- [`Content.Server/NPC/Systems/NPCSystem.cs`](../../NPC/Systems/NPCSystem.cs)
+  - a wake during the HTN loop waits for it to end
+  - the HTN loop, waking NPCs it asked to wake after it
 - [`Content.Server/NPC/Systems/NPCUseActionOnTargetSystem.cs`](../../NPC/Systems/NPCUseActionOnTargetSystem.cs): a blackboard target can disappear between planning and the action tick
 - [`Content.Server/NPC/Systems/NPCUtilitySystem.cs`](../../NPC/Systems/NPCUtilitySystem.cs): a module's own considerations score themselves
 - [`Content.Shared/Movement/Systems/SharedMoverController.cs`](../../../Content.Shared/Movement/Systems/SharedMoverController.cs): mobs hear sprinting footsteps

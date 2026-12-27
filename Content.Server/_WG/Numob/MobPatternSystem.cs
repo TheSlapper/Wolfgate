@@ -2,7 +2,7 @@ using Content.Server._WG.Fauna;
 using Content.Server.NPC.HTN;
 using Content.Shared.Mobs;
 using Content.Shared.Movement.Systems;
-using Robust.Shared.Audio.Systems;
+using Content.Shared._WG.Performance;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
@@ -18,7 +18,7 @@ public sealed partial class MobPatternSystem : EntitySystem
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private MobHazardSystem _hazards = default!;
 
-    [Dependency] private SharedAudioSystem _audio = default!;
+    [Dependency] private SharedWGLightSoundSystem _audio = default!;
     [Dependency] private MovementSpeedModifierSystem _speed = default!;
 
     public override void Initialize()

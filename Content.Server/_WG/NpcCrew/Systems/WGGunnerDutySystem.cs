@@ -144,8 +144,9 @@ public sealed partial class WGGunnerDutySystem : EntitySystem, IWGCrewConsoleDut
     /// <summary>Takes a console after walking within normal interaction range.</summary>
     public bool TryTakeConsole(EntityUid mob, EntityUid console)
     {
-        if (!TryComp<WGGunnerDutyComponent>(mob, out var duty) || Transform(mob).GridUid is not { } grid
-            || HasComp<ActorComponent>(mob))
+        // A console shot away between the plan and this step is gone, with no id left to trace.
+        if (TerminatingOrDeleted(console) || !TryComp<WGGunnerDutyComponent>(mob, out var duty)
+            || Transform(mob).GridUid is not { } grid || HasComp<ActorComponent>(mob))
             return false;
 
         var refused = !_npcCombat.CanNpcShoot(mob) ? "cannot-attack"
@@ -303,8 +304,15 @@ public sealed partial class WGGunnerDutySystem : EntitySystem, IWGCrewConsoleDut
     private bool HoldsPost(EntityUid uid, WGGunnerDutyComponent duty, HTNComponent htn, EntityUid console, EntityUid grid, TimeSpan now)
     {
         duty.NextPostCheck = now + SelectionInterval;
-        return _npcCombat.CanNpcShoot(uid) && Usable(console, grid, uid) && _interaction.InRangeUnobstructed(uid, console)
-               && (htn.Plan is not { } plan || plan.Tasks.Any(task => task.Operator is WGTakeConsoleOperator { Console: WGCrewConsole.Gunnery }));
+        var lost = !_npcCombat.CanNpcShoot(uid) ? "can't shoot"
+            : !Usable(console, grid, uid) ? _power.IsPowered(console) ? "console not usable" : "console has no power"
+            : !_interaction.InRangeUnobstructed(uid, console) ? "out of reach of the console"
+            : htn.Plan is { } plan && !plan.Tasks.Any(task => task.Operator is WGTakeConsoleOperator { Console: WGCrewConsole.Gunnery })
+                ? "its plan left the console"
+                : null;
+        if (lost != null)
+            _numob.TraceNote(uid, "console", $"Gunnery post lost: {lost}");
+        return lost == null;
     }
 
     /// <summary>Where the guns are laid on a ship, in its own frame: off it by the gunner's error, and well clear for a warning shot.</summary>
@@ -338,10 +346,9 @@ public sealed partial class WGGunnerDutySystem : EntitySystem, IWGCrewConsoleDut
         WGGunnerDutyComponent duty, MapCoordinates here, EntityUid primary)
     {
         var guns = new List<(EntityUid Gun, Vector2 At)>();
-        var mounted = EntityQueryEnumerator<FireControllableComponent, TransformComponent>();
-        while (mounted.MoveNext(out var gun, out _, out var xform))
+        foreach (var gun in _status.GunsOn(grid))
         {
-            if (xform.GridUid == grid && xform.Anchored)
+            if (TryComp(gun, out TransformComponent? xform) && xform.GridUid == grid && xform.Anchored)
                 guns.Add((gun, _transform.GetWorldPosition(xform)));
         }
 
@@ -519,10 +526,10 @@ public sealed partial class WGGunnerDutySystem : EntitySystem, IWGCrewConsoleDut
     private float GunReach(EntityUid grid)
     {
         var reach = 0f;
-        var guns = EntityQueryEnumerator<FireControllableComponent, GunComponent, TransformComponent>();
-        while (guns.MoveNext(out var uid, out _, out var gun, out var xform))
+        foreach (var uid in _status.GunsOn(grid))
         {
-            if (xform.GridUid != grid || !xform.Anchored || !_guns.TryNextShootPrototype((uid, gun), out var proto))
+            if (!TryComp(uid, out GunComponent? gun) || !TryComp(uid, out TransformComponent? xform)
+                || xform.GridUid != grid || !xform.Anchored || !_guns.TryNextShootPrototype((uid, gun), out var proto))
                 continue;
 
             reach = MathF.Max(reach, RoundReach(gun, proto, out _));

@@ -1,3 +1,4 @@
+using Content.Shared._Mono.Company;
 using Content.Shared._WG.NpcCrew;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.Numob;
@@ -141,6 +142,48 @@ public sealed partial class WGCrewCommsSystem : EntitySystem
         }
 
         _numob.TraceNote(sender, "radio", $"battlegroup {sender.Comp.Battlegroup} told {told} of {GetNetEntity(hostile).Id}");
+    }
+
+    /// <summary>
+    /// Has one of a ship's crew call the other ships of its battlegroup and faction on its map over the crew intercom,
+    /// and adds each ship where someone with a working headset hears it. False when nobody aboard can call.
+    /// </summary>
+    public bool CallFleet(EntityUid grid, string group, LocId line, ICollection<EntityUid> heard)
+    {
+        EntityUid? caller = null;
+        EntityUid? headset = null;
+        var side = string.Empty;
+        var listeners = new List<(EntityUid Grid, string Side)>();
+        var map = Transform(grid).MapID;
+        var query = EntityQueryEnumerator<WGCrewComponent, TransformComponent>();
+        while (query.MoveNext(out var uid, out var crew, out var xform))
+        {
+            var home = HomeGrid(uid, crew);
+            var ours = home == grid && crew.Group == group;
+            if (ours && (caller != null || !crew.CallsForHelp) || !ours && home == grid || xform.MapID != map
+                || !crew.ShareAlerts || !_mobs.IsAlive(uid) || _numob.IsDowned(uid) || Headset(uid) is not { } radio)
+                continue;
+
+            if (ours)
+                (caller, headset, side) = (uid, radio, crew.Battlegroup);
+            else
+                listeners.Add((home, crew.Battlegroup));
+        }
+
+        if (caller is not { } sender || headset is not { } set)
+            return false;
+
+        var company = CompOrNull<CompanyComponent>(grid)?.CompanyName.Id;
+        foreach (var (other, theirs) in listeners)
+        {
+            if (!heard.Contains(other) && (side.Length > 0 && theirs == side
+                    || WGCompanyFamily.Same(company, CompOrNull<CompanyComponent>(other)?.CompanyName.Id)))
+                heard.Add(other);
+        }
+
+        _radio.SendRadioMessage(sender, Loc.GetString(line, ("ship", Name(grid))), Intercom, set);
+        _numob.TraceNote(sender, "radio", $"{line}: {heard.Count} ships heard it");
+        return true;
     }
 
     /// <summary>How long a crewman on an allied ship stays braced after a report reaches it.</summary>

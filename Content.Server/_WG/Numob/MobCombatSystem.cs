@@ -29,6 +29,10 @@ public sealed partial class MobCombatSystem : EntitySystem
 
     private readonly Dictionary<(EntityUid Owner, EntityUid Target), bool> _clearShots = new();
     private GameTick _clearShotsTick;
+
+    /// <summary>Ticks a clear-shot answer stands for: a tenth of a second, less than a step of movement.</summary>
+    private const uint ClearShotTicks = 3;
+
     private readonly Dictionary<(string Gun, string Round), MobGunClass> _gunClasses = new();
 
     public override void Initialize()
@@ -48,17 +52,14 @@ public sealed partial class MobCombatSystem : EntitySystem
         return _gun.TryGetGun(uid, out _);
     }
 
-    /// <summary>
-    /// Whether nothing that stops a bullet lies between the mob and the target, by the same mask cover uses to judge
-    /// hiding. Cached per pair for the tick, as several preconditions and operators ask it of the same pair.
-    /// </summary>
+    /// <summary>Whether the mob has a clear line to the target. Kept for <see cref="ClearShotTicks"/>.</summary>
     public bool HasClearShot(EntityUid uid, EntityUid target)
     {
         if (!Exists(target))
             return false;
 
         var tick = _timing.CurTick;
-        if (tick != _clearShotsTick)
+        if (tick < _clearShotsTick || tick.Value - _clearShotsTick.Value >= ClearShotTicks)
         {
             _clearShots.Clear();
             _clearShotsTick = tick;
@@ -172,5 +173,18 @@ public sealed partial class MobCombatSystem : EntitySystem
             return false;
 
         return _inventory.IsEmpty(gun);
+    }
+
+    /// <summary>Switches the mob's gun to full auto, as a player does with the gun's fire mode verb, when it has it.</summary>
+    public void SelectFullAuto(EntityUid uid)
+    {
+        if (!_gun.TryGetGun(uid, out var gun) || (gun.Comp.AvailableModes & SelectiveFire.FullAuto) == 0)
+            return;
+
+        // Each cycle steps to the next mode the gun has, so this ends within one pass of them.
+        for (var i = 0; i < 4 && gun.Comp.SelectedMode != SelectiveFire.FullAuto; i++)
+        {
+            _gun.CycleFire(gun, gun.Comp, uid);
+        }
     }
 }

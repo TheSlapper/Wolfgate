@@ -113,15 +113,37 @@ public sealed partial class MobRescueSystem : EntitySystem, IMobJob
         if (!TryComp<MobRescueComponent>(mob, out var comp) || comp.Body is not { } body || TerminatingOrDeleted(body))
             return false;
 
+        var fetch = comp.Fetching;
         if (!Tows(mob, body))
         {
-            range = comp.GrabRange;
-            goal = _navigation.Waypoint(mob, Transform(body).Coordinates, comp.GrabRange);
+            if (!fetch)
+            {
+                if (TryLegIn(mob, body, out goal, out range))
+                    return true;
+
+                range = comp.GrabRange;
+                goal = _navigation.Waypoint(mob, Transform(body).Coordinates, comp.GrabRange);
+                return true;
+            }
+
+            // The legs out past the airlock end close, as their next leg starts from there.
+            goal = _navigation.LegOut(mob, HomeGrid(mob), Transform(body).Coordinates, comp.GrabRange, out var reach);
+            range = reach;
+            return true;
+        }
+
+        if (fetch && comp.Spot is { } inside)
+        {
+            goal = _navigation.LegHome(mob, inside, out var reach);
+            range = reach;
             return true;
         }
 
         if (comp.Bed is { } bed && !TerminatingOrDeleted(bed))
         {
+            if (TryLegIn(mob, bed, out goal, out range))
+                return true;
+
             range = comp.BedRange;
             goal = _navigation.Waypoint(mob, Transform(bed).Coordinates, comp.BedRange);
             return true;
@@ -271,6 +293,14 @@ public sealed partial class MobRescueSystem : EntitySystem, IMobJob
         // A walk that fails at once would be planned again every tick: the ally is left a while.
         if (end == MobJobEnd.Failed && TryComp<MobRescueComponent>(mob, out var comp) && comp.Body is { } body)
         {
+            // On the way to the airlock it tries again: a crewmate or a door may be in the way for a moment.
+            if (comp.Fetching && Transform(mob).GridUid == HomeGrid(mob) && ++comp.Misses < comp.MaxMisses)
+            {
+                comp.Revision++;
+                _jobs.Invalidate(mob);
+                return;
+            }
+
             // A walk to the body that keeps failing is no way to it, as a path not found is. A tow that fails leaves
             // this mover off that body a while, or it takes it straight back up and drops it again.
             var stage = Stage(mob);
@@ -401,6 +431,13 @@ public sealed partial class MobRescueSystem : EntitySystem, IMobJob
             return;
         }
 
+        if (ent.Comp.Fetching && _motives.HomeUnderWay(ent))
+        {
+            NoteFetch(ent, body, "its ship got under way");
+            Clear(ent, true);
+            return;
+        }
+
         if (ent.Comp.Bed is not { } bed || BedFree(bed))
             return;
 
@@ -437,20 +474,59 @@ public sealed partial class MobRescueSystem : EntitySystem, IMobJob
                 continue;
 
             var xform = Transform(body);
-            if (xform.MapID != own.MapId || ship != null && xform.GridUid != ship)
+            var left = _wrecks.LeftOutside(ent, body);
+            var alongside = Alongside(ent, body);
+            var fetch = !alongside && (left || _motives.NeedsFetching(body));
+            if (xform.MapID != own.MapId || !fetch && !alongside && ship != null && xform.GridUid != ship)
                 continue;
+
+            NoteFetch(ent, body, "weighs it", fetch);
+            if (fetch && !_ai.CanMoveInSpace(ent))
+            {
+                NoteFetch(ent, body, "can't move in space");
+                continue;
+            }
+
+            if (left && !_wrecks.SuitedUp(ent))
+            {
+                NoteFetch(ent, body, "no suit or air for it");
+                continue;
+            }
+
+            if (fetch && _motives.HomeUnderWay(ent))
+            {
+                NoteFetch(ent, body, "its ship is under way");
+                continue;
+            }
 
             var at = _transform.GetMapCoordinates(body, xform);
             var distance = (at.Position - own.Position).Length();
-            if (distance >= bestDistance || ship == null && distance > radius + BodyRadius || !CanMove(ent, body, false))
+            if (distance >= bestDistance)
                 continue;
+
+            var reach = fetch && ship is { } hull ? radius + ent.Comp.SearchRange : radius;
+            if (!left && (ship == null || fetch) && distance > reach + BodyRadius)
+            {
+                if (_ai.Tracing)
+                    NoteFetch(ent, body, $"{distance:0} tiles off, reach {reach:0}", fetch);
+                continue;
+            }
+
+            if (WontMove(ent, body, false) is { } wont)
+            {
+                NoteFetch(ent, body, wont, fetch);
+                continue;
+            }
 
             // Asked once a body is there to move: most looks find none.
             if (!(free ??= Free(ent)))
+            {
+                NoteFetch(ent, body, "kept by its duty or work", fetch);
                 return;
+            }
 
             // One it has no way to, as from behind shut blast doors, is left to an ally who can get there.
-            if (!_ai.IsInsideLeash(ent, xform.GridUid, at, true) || _rooms.NoWay(ent, own, at))
+            if (!fetch && !alongside && (!_ai.IsInsideLeash(ent, xform.GridUid, at, true) || _rooms.NoWay(ent, own, at)))
                 continue;
 
             // In a fight the ally must lie out of every known hostile's sight, as for aid.
@@ -458,7 +534,10 @@ public sealed partial class MobRescueSystem : EntitySystem, IMobJob
                 continue;
 
             if (!TryPickPlace(ent, body, out var bed, out var spot))
+            {
+                NoteFetch(ent, body, "no airlock and floor to bring it in to", fetch);
                 continue;
+            }
 
             best = body;
             bestBed = bed;
@@ -466,10 +545,17 @@ public sealed partial class MobRescueSystem : EntitySystem, IMobJob
             bestDistance = distance;
         }
 
-        if (best is not { } chosen || !_errands.TryClaim(ent, chosen, MobClaimPurpose.Transport))
+        if (best is not { } chosen)
             return;
 
+        if (!_errands.TryClaim(ent, chosen, MobClaimPurpose.Transport))
+        {
+            NoteFetch(ent, chosen, "claimed by another", NeedsFetching(ent, chosen));
+            return;
+        }
+
         ent.Comp.Body = chosen;
+        ent.Comp.Fetching = NeedsFetching(ent, chosen);
         ent.Comp.Misses = 0;
         ent.Comp.Bed = bestBed;
         ent.Comp.Spot = bestSpot;
@@ -478,7 +564,7 @@ public sealed partial class MobRescueSystem : EntitySystem, IMobJob
         _ai.TraceNote(ent, TraceKind, $"goes for {GetNetEntity(chosen).Id}, to {Destination(ent.Comp)}");
     }
 
-    /// <summary>The numobs that are down or dead, read again when the list is old.</summary>
+    /// <summary>The numobs that are down or dead, or adrift to fetch, read again when the list is old.</summary>
     private List<EntityUid> Downed()
     {
         var now = _timing.CurTime;
@@ -490,7 +576,7 @@ public sealed partial class MobRescueSystem : EntitySystem, IMobJob
         var query = EntityQueryEnumerator<NumobComponent, MobStateComponent>();
         while (query.MoveNext(out var uid, out _, out _))
         {
-            if (_ai.IsDowned(uid))
+            if (_ai.IsDowned(uid) || _motives.NeedsFetching(uid))
                 _downed.Add(uid);
         }
 
@@ -504,20 +590,36 @@ public sealed partial class MobRescueSystem : EntitySystem, IMobJob
     /// </summary>
     private bool CanMove(Entity<MobRescueComponent> ent, EntityUid body, bool own)
     {
-        if (body == ent.Owner || TerminatingOrDeleted(body) || !_mobState.IsAlive(ent)
-            || !HasComp<NumobComponent>(body) || !_ai.IsAlly(ent, body) || !_ai.IsDowned(body)
-            || Transform(body).GridUid == null || _container.IsEntityOrParentInContainer(body) || OnCareBed(body))
-            return false;
+        return WontMove(ent, body, own) == null;
+    }
 
+    /// <summary>Why the rescuer can't move the body, or null when it can.</summary>
+    private string? WontMove(Entity<MobRescueComponent> ent, EntityUid body, bool own)
+    {
+        if (body == ent.Owner || TerminatingOrDeleted(body) || !_mobState.IsAlive(ent))
+            return "gone";
+        if (!HasComp<NumobComponent>(body) || !_ai.IsAlly(ent, body))
+            return "not an ally";
+        // One already being fetched stays so on the hull, where it no longer counts as adrift.
+        var fetch = own ? ent.Comp.Fetching : NeedsFetching(ent, body);
+        if (!fetch && (!_ai.IsDowned(body) || Transform(body).GridUid == null))
+            return "not down";
+        if (_container.IsEntityOrParentInContainer(body) || OnCareBed(body))
+            return "inside something";
         if (CompOrNull<PullableComponent>(body)?.Puller is { } puller && puller != ent.Owner)
-            return false;
+            return "pulled by another";
         if (own)
-            return true;
+            return null;
 
-        return !LiesWhereLaid(body) && !_errands.Rejected(ent, body) && !_errands.RejectedFor(ent, body, LeftKind)
-               && !_errands.ClaimedByOther(ent, body)
-               && (!_aid.TreatedByOther(ent, body) || OnHazard(body))
-               && _pulling.CanPull(ent, body);
+        if (LiesWhereLaid(body))
+            return "lies where laid";
+        if (_errands.Rejected(ent, body) || _errands.RejectedFor(ent, body, LeftKind))
+            return "given up on";
+        if (_errands.ClaimedByOther(ent, body))
+            return "claimed by another";
+        if (_aid.TreatedByOther(ent, body) && !OnHazard(body))
+            return "treated by another";
+        return _pulling.CanPull(ent, body) ? null : "can't pull it";
     }
 
     /// <summary>Whether the body lies on ground under fire or that would hurt it.</summary>
@@ -536,6 +638,9 @@ public sealed partial class MobRescueSystem : EntitySystem, IMobJob
     {
         bed = null;
         spot = null;
+        if (NeedsFetching(ent, body))
+            return TryPickInside(ent, body, out spot);
+
         var xform = Transform(body);
         if (xform.GridUid is not { } grid || !TryComp<MapGridComponent>(grid, out var gridComp))
             return false;
@@ -548,9 +653,16 @@ public sealed partial class MobRescueSystem : EntitySystem, IMobJob
         var hazard = underFire || _hazard.IsHazard(body, grid, tile);
         // The dead leave the beds to the living and lie on the floor by them.
         var dead = _mobState.IsDead(body);
+        var alongside = Alongside(ent, body);
+        if (alongside && HomeGrid(ent) is { } home && TryComp<MapGridComponent>(home, out var homeComp))
+        {
+            grid = home;
+            gridComp = homeComp;
+        }
+
         if (ent.Comp.UsesBeds)
         {
-            var from = xform.LocalPosition;
+            var from = _transform.ToCoordinates(grid, _transform.GetMapCoordinates(body)).Position;
             var medical = false;
             EntityUid? nearestMedical = null;
             var nearestMedicalDistance = float.MaxValue;
@@ -585,7 +697,7 @@ public sealed partial class MobRescueSystem : EntitySystem, IMobJob
             // Every bed taken: the floor of the room the medical beds are in, unless it lies there already.
             if (nearestMedical is { } ward)
             {
-                if (!hazard && nearestMedicalDistance <= ent.Comp.RoomRange + 1f)
+                if (!alongside && !hazard && nearestMedicalDistance <= ent.Comp.RoomRange + 1f)
                     return false;
 
                 var wardTile = _map.CoordinatesToTile(grid, gridComp, Transform(ward).Coordinates);
@@ -596,6 +708,9 @@ public sealed partial class MobRescueSystem : EntitySystem, IMobJob
                 }
             }
         }
+
+        if (alongside)
+            return TryPickInside(ent, body, out spot);
 
         if (!hazard || !TryFindFloor(ent, grid, gridComp, tile, ent.Comp.SafeRange, out var safe))
             return false;
@@ -688,7 +803,7 @@ public sealed partial class MobRescueSystem : EntitySystem, IMobJob
 
     private string Destination(MobRescueComponent comp)
     {
-        return comp.Bed is { } bed ? $"bed {GetNetEntity(bed).Id}" : comp.Spot is { } spot ? $"floor {spot.Position}" : "-";
+        return comp.Bed is { } bed && !TerminatingOrDeleted(bed) ? $"bed {GetNetEntity(bed).Id}" : comp.Spot is { } spot ? $"floor {spot.Position}" : "-";
     }
 
     /// <summary>Lets go of the ally and drops the job, and with <paramref name="leave"/> passes it over a while.</summary>
@@ -703,6 +818,7 @@ public sealed partial class MobRescueSystem : EntitySystem, IMobJob
             _errands.Reject(ent, body, ent.Comp.LeaveTime, LeftKind);
 
         ent.Comp.Body = null;
+        ent.Comp.Fetching = false;
         ent.Comp.Misses = 0;
         ent.Comp.Bed = null;
         ent.Comp.Spot = null;

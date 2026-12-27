@@ -4,6 +4,7 @@ using Content.Server.NPC.Events;
 using Content.Shared.Doors.Components;
 using Content.Shared.Doors.Systems;
 using Content.Shared.NPC;
+using Content.Shared.Prying.Systems;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Timing;
@@ -18,6 +19,7 @@ public sealed partial class MobDoorSystem : EntitySystem
     [Dependency] private SharedDoorSystem _door = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private SharedMapSystem _map = default!;
+    [Dependency] private PryingSystem _prying = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private WGCrewSystem _crew = default!;
 
@@ -63,19 +65,45 @@ public sealed partial class MobDoorSystem : EntitySystem
         return CompOrNull<MobLeashComponent>(mob)?.HomeGrid;
     }
 
-    /// <summary>Opens the door of the mob's own grid at the spot, as its keycard would. False when none is there.</summary>
-    public bool OpenHomeDoorAt(EntityUid mob, EntityCoordinates at)
+    /// <summary>Opens the door at the spot, on its own grid always and elsewhere by its access.</summary>
+    public bool OpenDoorAt(EntityUid mob, EntityCoordinates at)
     {
         if (_ai.IsRestrained(mob))
             return false;
 
         foreach (var uid in _lookup.GetEntitiesInRange(at, 0.4f, LookupFlags.Static))
         {
-            if (TryComp<DoorComponent>(uid, out var door) && IsHomeDoor(mob, uid))
-                return door.State == DoorState.Open || _door.TryOpen(uid, door, null);
+            if (!TryComp<DoorComponent>(uid, out var door) || HasComp<FirelockComponent>(uid))
+                continue;
+
+            // Quiet: a mob without access tries on every plan, and a denial would flash and sound each time.
+            if (door.State == DoorState.Open || _door.TryOpen(uid, door, IsHomeDoor(mob, uid) ? null : mob, quiet: true))
+                return true;
+
+            PryDead(mob, (uid, door));
+            return false;
         }
 
         return false;
+    }
+
+    /// <summary>When each mob may next start prying a door by hand.</summary>
+    private readonly Dictionary<EntityUid, TimeSpan> _nextPry = new();
+
+    private static readonly TimeSpan PryGap = TimeSpan.FromSeconds(6);
+
+    /// <summary>Starts prying a shut airlock that has no power, as a player would by hand.</summary>
+    private void PryDead(EntityUid mob, Entity<DoorComponent> door)
+    {
+        var now = _timing.CurTime;
+        if (door.Comp.State != DoorState.Closed || CompOrNull<AirlockComponent>(door)?.Powered != false
+            || _nextPry.TryGetValue(mob, out var next) && now < next)
+            return;
+
+        if (_nextPry.Count > 256)
+            _nextPry.Clear();
+        _nextPry[mob] = now + PryGap;
+        _prying.TryPry(door, mob, out _);
     }
 
     /// <summary>Whether the mob is ship crew, who live inside their ship rather than out in its vacuum.</summary>

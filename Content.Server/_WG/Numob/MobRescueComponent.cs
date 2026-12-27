@@ -68,6 +68,10 @@ public sealed partial class MobRescueComponent : Component
     [ViewVariables]
     public EntityCoordinates? Spot;
 
+    /// <summary>Whether the ally is fetched in from open space. Kept until it is laid down.</summary>
+    [ViewVariables]
+    public bool Fetching;
+
     /// <summary>Counts the allies taken on, so a plan made for an earlier one is dropped.</summary>
     [ViewVariables]
     public int Revision;

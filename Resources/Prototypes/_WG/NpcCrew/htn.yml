@@ -2,6 +2,15 @@
 - type: htnCompound
   id: WGCrewCompound
   branches:
+  # A gunner at its console keeps it until it is downed or the console loses power. WGCrewStandInSystem then puts
+  # a fit hand on the guns.
+  - preconditions:
+    - !type:WGCrewDutyPrecondition
+      duties: [ Gunnery ]
+      atConsole: true
+    tasks:
+    - !type:HTNCompoundTask
+      task: WGCrewDutyCompound
   # Numob's opening for a root that keeps working when stood down: out of fire, vacuum or another hazard, then a
   # command that sends him somewhere without a fight. A crewman stood down keeps working; every fighting branch below
   # is gated by MobCommandPrecondition fight: true, so he fights nobody.
@@ -68,9 +77,14 @@
     - !type:HTNCompoundTask
       task: WGNumobAidCompound
   # Hurt, out of a fight: he treats his own wounds (numob's calm treatment, MobItemUseComponent.TreatsCalm).
+  # A pilot or gunner keeps its console until hurt enough to be relieved.
   - preconditions:
     - !type:MobInContactPrecondition
       sensedOnly: true
+      invert: true
+    - !type:WGCrewDutyPrecondition
+      duties: [ Pilot, Gunnery ]
+      needsConsole: true
       invert: true
     tasks:
     - !type:HTNCompoundTask
@@ -109,8 +123,34 @@
       operator: !type:MobHolsterWeaponOperator
     - !type:HTNCompoundTask
       task: WGCrewWorkCompound
+  # Out at a wreck near the ship, or on the way back from it (MobWrecksComponent).
+  - preconditions:
+    - !type:MobJobPrecondition
+      job: Wreck
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobHolsterWeaponOperator
+    - !type:HTNPrimitiveTask
+      operator: !type:MobJobFilterOperator
+        jobs: [ Wreck ]
+    - !type:HTNCompoundTask
+      task: WGNumobJobStepsCompound
+  # A gun it dropped is picked up. The branches below holster it.
+  - preconditions:
+    - !type:WGCrewDutyPrecondition
+      duties: [ Pilot, Gunnery ]
+      needsConsole: true
+      invert: true
+    - !type:MobUnarmedPrecondition
+      gun: true
+    tasks:
+    - !type:HTNPrimitiveTask
+      operator: !type:MobHoldOnFailOperator
+        wait: 10
+    - !type:HTNCompoundTask
+      task: WGNumobFindGunCompound
   # Battle stations (WGCrewReadinessSystem): general quarters, Code Red or Black. Chores and breaks wait; everyone
-  # stands at his post, the on-sight hands with weapons out. The shuttle console and the guns keep their own duty.
+  # stands at his post, the on-sight hands with weapons out against boarders. The shuttle console and the guns keep their own duty.
   - preconditions:
     - !type:WGCrewAtStationsPrecondition
     tasks:
@@ -143,7 +183,13 @@
     - !type:HTNCompoundTask
       task: WGNumobGearCompound
   # Off his ship: back aboard to his post, which WGCrewSystem.SyncHome keeps as his leash home, through docks.
-  - tasks:
+  # Low air counts as off it, so one at the shuttle console or a gun in a breached room stays there.
+  - preconditions:
+    - !type:WGCrewDutyPrecondition
+      duties: [ Pilot, Gunnery ]
+      atConsole: true
+      invert: true
+    tasks:
     # A way back that fails or is over at once, such as with no dock between, is not planned again every tick.
     - !type:HTNPrimitiveTask
       operator: !type:MobHoldOnFailOperator
@@ -437,7 +483,7 @@
 - type: htnCompound
   id: WGCrewStationsCompound
   branches:
-# At battle stations the on-sight hands draw (WGCrewReadinessSystem.StandsToArms); the rest keep weapons stowed.
+# At battle stations the on-sight hands draw against a boarder (WGCrewReadinessSystem.StandsToArms); the rest keep weapons stowed.
   - preconditions:
     - !type:WGCrewAtStationsPrecondition
       arms: true

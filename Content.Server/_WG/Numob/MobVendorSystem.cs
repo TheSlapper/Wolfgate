@@ -37,7 +37,7 @@ public sealed partial class MobVendorSystem : EntitySystem
             && (!TryComp<AccessReaderComponent>(machine, out var reader) || _access.IsAllowed(mob, machine, reader));
     }
 
-    /// <summary>Ordinary refreshments only. Fuel tanks can be drunk from and some species eat clothing.</summary>
+    /// <summary>What the product is to the mob: a refreshment by what it holds, a healing item, or neither.</summary>
     public MobVendKind? Product(EntityUid mob, string id)
     {
         if (!_prototypes.TryIndex<EntityPrototype>(id, out var proto))
@@ -45,15 +45,10 @@ public sealed partial class MobVendorSystem : EntitySystem
 
         if (proto.TryComp<FoodComponent>(out var food, _factory)
             && !food.UtensilRequired && !food.RequiresSpecialDigestion
-            && id is "FoodSnackRaisins" or "FoodSnackChocolate" or "FoodSnackCnDs" or "FoodSnackPistachios"
-                or "FoodSnackSemki" or "FoodSnackChips" or "FoodSnackBoritos" or "FoodSnackPopcorn")
+            && _items.IsRefreshment(mob, proto))
             return MobVendKind.Snack;
 
-        if (proto.TryComp<DrinkComponent>(out _, _factory)
-            && id is "DrinkWaterBottleFull" or "DrinkColaCan" or "DrinkGrapeCan" or "DrinkRootBeerCan"
-                or "DrinkIcedTeaCan" or "DrinkSolDryCan" or "DrinkLemonLimeCan" or "DrinkLemonLimeCranberryCan"
-                or "WGDrinkIrnBruCan" or "WGDrinkDandelionBurdockCan" or "DrinkHotCoffee" or "DrinkCafeLatte"
-                or "DrinkTeacup" or "DrinkGreenTea" or "WGDrinkEarlGreyTea" or "DrinkHotCoco")
+        if (proto.TryComp<DrinkComponent>(out _, _factory) && _items.IsRefreshment(mob, proto))
             return MobVendKind.Drink;
 
         return proto.TryComp<HealingComponent>(out var healing, _factory) && _items.Treats(healing, mob)

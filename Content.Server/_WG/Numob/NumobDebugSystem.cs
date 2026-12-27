@@ -725,6 +725,32 @@ public sealed partial class NumobDebugSystem : EntitySystem
         {
             AppendBranches(text, htn.Blackboard, compound, branch);
         }
+
+        // A compound that failed whole, such as a needs tree that found nothing to do, is off the path: its branches'
+        // reasons are listed after it, or nothing would say why it was passed over.
+        if (!_watched.TryGetValue(htn.Blackboard.GetValue<EntityUid>(NPCBlackboard.Owner), out var watched)
+            || watched.Rejected is not { } offPath)
+            return;
+
+        foreach (var (key, node) in offPath)
+        {
+            if (OnRunningPath(key.Compound))
+                continue;
+
+            text.Append('\n').Append(Loc.GetString("numob-debug-why-unmet",
+                ("compound", NumobSystem.ShortTask(key.Compound)), ("branch", key.Branch + 1), ("condition", node)));
+        }
+    }
+
+    private bool OnRunningPath(string compound)
+    {
+        foreach (var (running, _) in _running)
+        {
+            if (running == compound)
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>Appends why each branch of the compound before <paramref name="chosen"/> was passed over.</summary>

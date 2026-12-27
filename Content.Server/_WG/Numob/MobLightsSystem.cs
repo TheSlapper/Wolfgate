@@ -1,6 +1,7 @@
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Inventory;
 using Content.Shared.Light.Components;
+using Content.Shared.Light.EntitySystems;
 using Content.Shared.NPC;
 using Content.Shared.Toggleable;
 using Robust.Shared.Timing;
@@ -8,8 +9,8 @@ using Robust.Shared.Timing;
 namespace Content.Server._WG.Numob;
 
 /// <summary>
-/// Switches a mob's lights through the player's own toggle action: off while it lurks, on while it searches or has
-/// just lost its hostile and its spot is dark without them. Otherwise the lights stay as they are.
+/// Switches a mob's lights through the player's own toggle action: off while it lurks, on where its spot is dark
+/// without them, off again once it has stood in good light a while.
 /// </summary>
 public sealed partial class MobLightsSystem : EntitySystem
 {
@@ -19,11 +20,15 @@ public sealed partial class MobLightsSystem : EntitySystem
     [Dependency] private NumobSystem _ai = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobLurkSystem _lurk = default!;
-    [Dependency] private MobSearchSystem _search = default!;
+    [Dependency] private UnpoweredFlashlightSystem _flashlights = default!;
 
-    private static readonly string[] LightSlots = { "head", "belt", "outerClothing" };
+    /// <summary>Where a worn light shines from, best first. A PDA's own light is the last resort.</summary>
+    private static readonly string[] LightSlots = { "head", "belt", "outerClothing", "pocket1", "pocket2" };
+
+    private const string PdaSlot = "id";
 
     private readonly List<Entity<HandheldLightComponent>> _lights = new();
+    private Entity<UnpoweredFlashlightComponent>? _pda;
 
     public override void Update(float frameTime)
     {
@@ -43,16 +48,22 @@ public sealed partial class MobLightsSystem : EntitySystem
 
             if (_lurk.ShouldLurk(uid))
             {
+                comp.LitSince = null;
                 SwitchAll(uid, false);
                 continue;
             }
 
-            var searching = senses.Hostile == null
-                && (senses.LostAt > TimeSpan.Zero && now - senses.LostAt <= TimeSpan.FromSeconds(comp.LostLight)
-                    || TryComp<MobSearchComponent>(uid, out var search) && _search.TryGetSearch((uid, search), out _));
-            // Searching or not, a mob in the dark switches on what light it has, as a player would.
-            if (!AnyOn() && _senses.LightAt(uid, senses.LightRange, true, now, senses.WellLit) < senses.WellLit)
-                SwitchAll(uid, true);
+            var on = AnyOn();
+            if (_senses.LightAt(uid, senses.LightRange, true, now, senses.WellLit) < senses.WellLit)
+            {
+                comp.LitSince = null;
+                if (!on)
+                    SwitchBest(uid);
+            }
+            else if (!on)
+                comp.LitSince = null;
+            else if (now - (comp.LitSince ??= now) >= TimeSpan.FromSeconds(comp.LitOff))
+                SwitchAll(uid, false);
         }
     }
 
@@ -60,6 +71,9 @@ public sealed partial class MobLightsSystem : EntitySystem
     private bool FindLights(EntityUid uid)
     {
         _lights.Clear();
+        _pda = _inventory.TryGetSlotEntity(uid, PdaSlot, out var pda) && TryComp<UnpoweredFlashlightComponent>(pda, out var glow)
+            ? (pda.Value, glow)
+            : null;
         foreach (var slot in LightSlots)
         {
             if (_inventory.TryGetSlotEntity(uid, slot, out var item))
@@ -71,7 +85,7 @@ public sealed partial class MobLightsSystem : EntitySystem
             AddLight(held);
         }
 
-        return _lights.Count > 0;
+        return _lights.Count > 0 || _pda != null;
     }
 
     private void AddLight(EntityUid item)
@@ -88,7 +102,21 @@ public sealed partial class MobLightsSystem : EntitySystem
                 return true;
         }
 
-        return false;
+        return _pda?.Comp.LightOn == true;
+    }
+
+    /// <summary>Switches on the first light that has charge, as one is enough; the PDA's when none has.</summary>
+    private void SwitchBest(EntityUid uid)
+    {
+        foreach (var light in _lights)
+        {
+            RaiseLocalEvent(light, new ToggleActionEvent { Performer = uid });
+            if (light.Comp.Activated)
+                return;
+        }
+
+        if (_pda is { } pda)
+            _flashlights.SetLight(pda.AsNullable(), true, uid);
     }
 
     /// <summary>Presses the toggle of every light not already in the wanted state, as a player's hotbar does.</summary>
@@ -101,5 +129,8 @@ public sealed partial class MobLightsSystem : EntitySystem
 
             RaiseLocalEvent(light, new ToggleActionEvent { Performer = uid });
         }
+
+        if (!on && _pda is { } pda)
+            _flashlights.SetLight(pda.AsNullable(), false, uid);
     }
 }

@@ -5,11 +5,12 @@ using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Tag;
+using Content.Shared._WG.Numob;
 using Robust.Shared.Timing;
 
 namespace Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands;
 
-/// <summary>Eat or drink the held item until empty or interrupted.</summary>
+/// <summary>Eat or drink the held item until empty, interrupted, or the mob has had enough.</summary>
 [NumobRequires]
 public sealed partial class MobConsumeOperator : MobOperator
 {
@@ -21,6 +22,7 @@ public sealed partial class MobConsumeOperator : MobOperator
     private SharedHandsSystem _hands = default!;
     private SharedInteractionSystem _interaction = default!;
     private SharedSolutionContainerSystem _solutions = default!;
+    private MobMotiveSystem _motives = default!;
 
     /// <summary>Blackboard key of the food or drink.</summary>
     [DataField]
@@ -40,6 +42,7 @@ public sealed partial class MobConsumeOperator : MobOperator
         _hands = sysManager.GetEntitySystem<SharedHandsSystem>();
         _interaction = sysManager.GetEntitySystem<SharedInteractionSystem>();
         _solutions = sysManager.GetEntitySystem<SharedSolutionContainerSystem>();
+        _motives = sysManager.GetEntitySystem<MobMotiveSystem>();
     }
 
     public override HTNOperatorStatus Update(NPCBlackboard blackboard, float frameTime)
@@ -52,6 +55,13 @@ public sealed partial class MobConsumeOperator : MobOperator
         var uses = blackboard.GetValueOrDefault<int>(UsesKey, _entManager);
         if (uses >= MaxUses || _entManager.System<TagSystem>().HasTag(item, "Trash"))
             return HTNOperatorStatus.Finished;
+
+        var act = _entManager.HasComponent<DrinkComponent>(item) ? MobAct.Drink : MobAct.Eat;
+        if (!_motives.Worth(owner, act, starting: false).Allowed)
+        {
+            _motives.LogVeto(owner, act);
+            return HTNOperatorStatus.Finished;
+        }
 
         if (_entManager.HasComponent<DrinkComponent>(item)
             && _solutions.TryGetDrainableSolution(item, out _, out var solution) && solution.Volume <= 0)

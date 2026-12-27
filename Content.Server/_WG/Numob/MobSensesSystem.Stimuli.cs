@@ -44,7 +44,8 @@ public sealed partial class MobSensesSystem
         if (HasComp<NumobComponent>(origin) && _ai.IsAlly(ent.Owner, origin))
         {
             _ai.Log(origin, MobDecisionKind.FriendlyHit, _transform.GetMapCoordinates(ent), damage);
-            Log.Debug($"{ToPrettyString(origin)} hit its ally {ToPrettyString(ent)} for {damage}.");
+            if (Log.IsLogLevelEnabled(LogLevel.Debug))
+                Log.Debug($"{ToPrettyString(origin)} hit its ally {ToPrettyString(ent)} for {damage}.");
         }
 
         if (damage > 0f)

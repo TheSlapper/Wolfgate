@@ -122,12 +122,14 @@ public sealed partial class WGCrewSystem : EntitySystem
         InitializePanic();
     }
 
-    /// <summary>The grid a crewman serves: its post's grid, or the grid it stands on without a post.</summary>
+    /// <summary>The grid a crewman serves: its post's grid, null once that is gone, or the grid it stands on without a post.</summary>
     public EntityUid? HomeGrid(EntityUid uid, WGCrewComponent? crew = null)
     {
         if (!Resolve(uid, ref crew, false))
             return null;
-        return crew.Post?.EntityId ?? Transform(uid).GridUid;
+        if (crew.Post is not { } post)
+            return Transform(uid).GridUid;
+        return TerminatingOrDeleted(post.EntityId) ? null : post.EntityId;
     }
 
     /// <summary>The ship the crewman spawned on (<see cref="WGCrewComponent.HomeShip"/>), null once it is gone.</summary>
