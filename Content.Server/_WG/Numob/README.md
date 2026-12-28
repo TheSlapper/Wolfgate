@@ -528,7 +528,6 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/NPCRetaliationSystem.Numob.cs`](NPCRetaliationSystem.Numob.cs)
 - [`Content.Server/_WG/Numob/NPCStayAwakeEvent.cs`](NPCStayAwakeEvent.cs)
 - [`Content.Server/_WG/Numob/NPCSystem.Sleep.cs`](NPCSystem.Sleep.cs)
-- [`Content.Server/_WG/Numob/NPCSystem.WakeLater.cs`](NPCSystem.WakeLater.cs)
 - [`Content.Server/_WG/Numob/NumobCommand.cs`](NumobCommand.cs)
 - [`Content.Server/_WG/Numob/NumobComponent.cs`](NumobComponent.cs)
 - [`Content.Server/_WG/Numob/NumobConvertMapComponent.cs`](NumobConvertMapComponent.cs)
@@ -595,8 +594,10 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobBehaviourTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobBehaviourTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobCommsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobCommsTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobCoverTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobCoverTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Numob/NumobDryGunTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobDryGunTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobErrandTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobErrandTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobEvaBreathTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobEvaBreathTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Numob/NumobEvaGearTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobEvaGearTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobFamilyTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobFamilyTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobGeneralTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobGeneralTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Numob/NumobGrenadeTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Numob/NumobGrenadeTest.cs)
@@ -711,6 +712,9 @@ source commit or PR. Code AGPL-3.0, no assets.
   - remember the branch condition without repeating it
   - whether the branches taken so far are exactly the running plan's
 - [`Content.Server/NPC/HTN/HTNSystem.cs`](../../NPC/HTN/HTNSystem.cs)
+  - the NPCs of this update
+  - a task can turn something into an NPC, which breaks a running query, so walk a copy.
+  - start at "count", so that NPCs left over from the last update come first.
   - log once and back off instead of rethrowing, which ended the loop for every NPC.
   - sibling branches in different subtrees have unrelated priorities
   - higher priority jobs may share an identical branch
@@ -783,9 +787,6 @@ source commit or PR. Code AGPL-3.0, no assets.
   - mobs with window care don't smash a window that would vent the room
   - attack with the weapon the component is on
   - between two swings the smash is still going, not failed
-- [`Content.Server/NPC/Systems/NPCSystem.cs`](../../NPC/Systems/NPCSystem.cs)
-  - a wake during the HTN loop waits for it to end
-  - the HTN loop, waking NPCs it asked to wake after it
 - [`Content.Server/NPC/Systems/NPCUseActionOnTargetSystem.cs`](../../NPC/Systems/NPCUseActionOnTargetSystem.cs): a blackboard target can disappear between planning and the action tick
 - [`Content.Server/NPC/Systems/NPCUtilitySystem.cs`](../../NPC/Systems/NPCUtilitySystem.cs): a module's own considerations score themselves
 - [`Content.Shared/Movement/Systems/SharedMoverController.cs`](../../../Content.Shared/Movement/Systems/SharedMoverController.cs): mobs hear sprinting footsteps

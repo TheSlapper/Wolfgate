@@ -1,0 +1,106 @@
+# Wayward marines and guardsmen for the NPC Units window, in the wayward outfits with real guns.
+- type: wgNpcUnit
+  id: WGNpcUnitWaywardMarine
+  name: wg-npc-units-wayward-marine
+  group: wg-npc-units-group-wayward
+  config:
+    faction: Monolithic
+    species: [ Human ]
+    names: WGCrewProfileTsf
+    outfits: [ TSFMCMobGearAWayward ]
+    weapon: WeaponSubMachineGunDrozd
+    sidearm: WeaponPistolMk58
+    skill: Regular
+
+- type: wgNpcUnit
+  id: WGNpcUnitWaywardMarineHardsuit
+  name: wg-npc-units-wayward-marine-hardsuit
+  group: wg-npc-units-group-wayward
+  config:
+    faction: Monolithic
+    species: [ Human ]
+    names: WGCrewProfileTsf
+    outfits: [ TSFMCMobGearBWayward ]
+    weapon: WeaponRifleLecter
+    sidearm: WeaponPistolMk58
+    skill: Regular
+
+- type: wgNpcUnit
+  id: WGNpcUnitWaywardMarineElite
+  name: wg-npc-units-wayward-marine-elite
+  group: wg-npc-units-group-wayward
+  config:
+    faction: Monolithic
+    species: [ Human ]
+    names: WGCrewProfileTsf
+    outfits: [ TSFMCMobGearCWayward ]
+    weapon: WeaponRifleVulcan
+    sidearm: WeaponPistolMk58
+    skill: Elite
+
+- type: wgNpcUnit
+  id: WGNpcUnitWaywardMarineMedic
+  name: wg-npc-units-wayward-marine-medic
+  group: wg-npc-units-group-wayward
+  traits: [ Medic ]
+  config:
+    faction: Monolithic
+    species: [ Human ]
+    names: WGCrewProfileTsf
+    outfits: [ TSFMCMobGearDWayward ]
+    weapon: WeaponSubMachineGunDrozd
+    sidearm: WeaponPistolMk58
+    skill: Veteran
+
+- type: wgNpcUnit
+  id: WGNpcUnitWaywardGuardsman
+  name: wg-npc-units-wayward-guardsman
+  group: wg-npc-units-group-wayward
+  config:
+    faction: Monolithic
+    species: [ Human ]
+    names: WGCrewProfilePdv
+    outfits: [ PDVMobGearAWayward ]
+    weapon: WeaponSubMachineGunC20r
+    sidearm: WeaponPistolViper
+    skill: Regular
+
+- type: wgNpcUnit
+  id: WGNpcUnitWaywardGuardsmanHardsuit
+  name: wg-npc-units-wayward-guardsman-hardsuit
+  group: wg-npc-units-group-wayward
+  config:
+    faction: Monolithic
+    species: [ Human ]
+    names: WGCrewProfilePdv
+    outfits: [ PDVMobGearBWayward ]
+    weapon: WeaponRifleVympel
+    sidearm: WeaponPistolViper
+    skill: Regular
+
+- type: wgNpcUnit
+  id: WGNpcUnitWaywardGuardsmanElite
+  name: wg-npc-units-wayward-guardsman-elite
+  group: wg-npc-units-group-wayward
+  config:
+    faction: Monolithic
+    species: [ Human ]
+    names: WGCrewProfilePdv
+    outfits: [ PDVMobGearCWayward ]
+    weapon: WeaponLightMachineGunL6
+    sidearm: WeaponPistolViper
+    skill: Elite
+
+- type: wgNpcUnit
+  id: WGNpcUnitWaywardGuardsmanMedic
+  name: wg-npc-units-wayward-guardsman-medic
+  group: wg-npc-units-group-wayward
+  traits: [ Medic ]
+  config:
+    faction: Monolithic
+    species: [ Human ]
+    names: WGCrewProfilePdv
+    outfits: [ PDVMobGearDWayward ]
+    weapon: WeaponSubMachineGunC20r
+    sidearm: WeaponPistolViper
+    skill: Veteran

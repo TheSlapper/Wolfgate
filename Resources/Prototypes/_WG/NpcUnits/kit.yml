@@ -1,0 +1,29 @@
+# What makes a species' own body an NPC unit. WGNpcUnitSystem adds it before the body starts.
+- type: entity
+  parent: MobPrying
+  id: WGNpcUnitKit
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: RandomHumanoidAppearance
+  - type: NpcFactionMember
+    factions:
+    - SimpleHostile
+  - type: NPCRetaliation
+    attackMemoryLength: 60
+  # Only a unit's own numbers scale it, not its grid's or map's difficulty.
+  - type: MobDifficulty
+  - type: Numob
+  - type: HTN
+    rootTask:
+      task: WGNumobCompound
+    blackboard:
+      NavInteract: !type:Bool
+        true
+      NavPry: !type:Bool
+        true
+      NavShove: !type:Bool
+        true
+      NavSmash: !type:Bool
+        false
+      NavClimb: !type:Bool
+        false

@@ -133,7 +133,9 @@ public sealed partial class HeadsetSystem : SharedHeadsetSystem
             // WOLFGATE(StaffMentions) START: a pinged wearer gets their own copy; the event below keeps the plain one
             // _netMan.ServerSendMessage(msg, actor.PlayerSession.Channel);
             var wgOwn = EntityManager.System<Content.Server._WG.StaffMentions.WGStaffMentionSystem>().ForRecipient(msg.Message, actor.PlayerSession.UserId);
-            _netMan.ServerSendMessage(ReferenceEquals(wgOwn, msg.Message) ? msg : new MsgChatMessage { Message = wgOwn }, actor.PlayerSession.Channel);
+            var wgFirst = _radio.WgFirstTime(args.OriginalChatMsg, actor.PlayerSession.UserId); // WOLFGATE(Trinary): not again after the radio in their body
+            if (wgFirst)
+                _netMan.ServerSendMessage(ReferenceEquals(wgOwn, msg.Message) ? msg : new MsgChatMessage { Message = wgOwn }, actor.PlayerSession.Channel);
             // WOLFGATE END
 
             // Einstein Engines - Language end
@@ -143,8 +145,11 @@ public sealed partial class HeadsetSystem : SharedHeadsetSystem
             RaiseLocalEvent(Transform(uid).ParentUid, ref ev);
             // Mono - Borers end
 
+            if (!wgFirst) // WOLFGATE(Trinary): the noise once too
+                return;
+
             // Send radio noise event to client
-            var radioNoiseEvent = new RadioNoiseEvent(GetNetEntity(uid), args.Channel.ID);
+            var radioNoiseEvent = new RadioNoiseEvent(GetNetEntity(uid), args.Channel.ID, args.OriginalChatMsg.WgAnnouncer); // WOLFGATE(ChatTabs): names an automated speaker, for muting
             RaiseNetworkEvent(radioNoiseEvent, actor.PlayerSession);
         }
     }

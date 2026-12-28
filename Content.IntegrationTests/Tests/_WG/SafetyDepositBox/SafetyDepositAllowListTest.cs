@@ -91,7 +91,9 @@ public sealed class SafetyDepositAllowListTest
     [TestCase("SuperCapacitorStockPart", false, TestName = "ATier3StockPartStaysOut")]
     [TestCase("CapacitorEconomy2", false, TestName = "AnIndustrialCapacitorStaysOut")]
     [TestCase("AlertsComputerCircuitboard", false, TestName = "AComputerBoardStaysOut")]
-    [TestCase("BorgModuleTool", false, TestName = "ACyborgModuleStaysOut")]
+    [TestCase("BorgModuleTool", true, TestName = "ACivilianCyborgModuleGoesIn")]
+    [TestCase("BorgModuleSecurity", false, TestName = "AWeaponCyborgModuleStaysOut")]
+    [TestCase("WGBorgModuleMunitions", false, TestName = "TheMunitionsModuleStaysOut")]
     [TestCase("Emag", false, TestName = "AnEmagStaysOut")]
     [TestCase("FederationMilitaryCredit", false, TestName = "FactionScripStaysOut")]
     [TestCase("ClothingBackpackHolding", false, TestName = "ABagOfHoldingStaysOut")]
@@ -102,6 +104,11 @@ public sealed class SafetyDepositAllowListTest
     [TestCase("Implanter", false, TestName = "ImplantersStayOut")]
     [TestCase("PlantAnalyzer", false, TestName = "APlantAnalyzerStaysOut")]
     [TestCase("TomatoSeeds", false, TestName = "SeedsStayOut")]
+    [TestCase("WGOniClub", true, TestName = "AnOniClubGoesIn")]
+    [TestCase("WGOniClubBanded", true, TestName = "ABandedOniClubGoesIn")]
+    [TestCase("WGOniClubStudded", true, TestName = "AStuddedOniClubGoesIn")]
+    [TestCase("WGOniWarBow", true, TestName = "AnOniWarBowGoesIn")]
+    [TestCase("WGOniGourd", true, TestName = "ASakeGourdGoesIn")]
     [TestCase("MobMouse", false, TestName = "AMouseStaysOut")]
     public async Task BoxTakes(string proto, bool takes)
     {

@@ -64,7 +64,7 @@ public sealed partial class CharacterStudioWindow
             Pick(StudioPick.Body);
 
         // Both are for the standing body, though the frame picked isn't shown while a marking is.
-        if (mode is StudioMode.Clothing or StudioMode.Frame)
+        if (mode is StudioMode.Clothing or StudioMode.Frame or StudioMode.Organs)
             LeaveFrame();
 
         EndStroke();
@@ -87,6 +87,7 @@ public sealed partial class CharacterStudioWindow
         FillInspector();
         FillPoses();
         _filling = false;
+        FillOrgans();
     }
 
     /// <summary>Why a mode has nothing to work on, or null when it does.</summary>
@@ -186,12 +187,13 @@ public sealed partial class CharacterStudioWindow
         if (!_showHair.Pressed)
             _markings.GetHairLayers((doll, sprite), leftOut);
 
+        var shaders = _canvas.ShadersFor(doll, sprite);
         var from = 0;
         for (var depth = 0; depth < StudioStack.Depths; depth++)
         {
             if (sprites.LayerMapTryGet((doll, sprite), StudioStack.LayerKey(depth), out var at, false))
             {
-                CustomMarkingCanvas.DrawBody(handle, sprite, Facing, from, at, _canvas.PixelSize, null, null, leftOut, Art.Size, origin);
+                CustomMarkingCanvas.DrawBody(handle, sprite, Facing, from, at, _canvas.PixelSize, shaders, null, null, leftOut, Art.Size, origin);
                 // The runs over it are drawn with the stack too.
                 from = _bodies.TryGetTop((doll, sprite), StudioStack.LayerKey(depth), out var top) ? top + 1 : at + 1;
             }
@@ -199,7 +201,7 @@ public sealed partial class CharacterStudioWindow
             _stack.DrawDepth(handle, depth, box, art);
         }
 
-        CustomMarkingCanvas.DrawBody(handle, sprite, Facing, from, int.MaxValue, _canvas.PixelSize, null, null, leftOut, Art.Size, origin);
+        CustomMarkingCanvas.DrawBody(handle, sprite, Facing, from, int.MaxValue, _canvas.PixelSize, shaders, null, null, leftOut, Art.Size, origin);
     }
 
     /// <summary>The preview doll in its outfit, as the game draws it, with what was drawn since it was last made on top.</summary>
@@ -249,6 +251,9 @@ public sealed partial class CharacterStudioWindow
 
     private void DrawOverlay(DrawingHandleScreen handle, float cell)
     {
+        if (_mode == StudioMode.Organs)
+            DrawOrgans(handle, cell);
+
         if (_doc.Body is not { } body)
             return;
 
@@ -417,6 +422,9 @@ public sealed partial class CharacterStudioWindow
                     PickAnchor(grabbed);
                     _dragAnchor = grabbed;
                     break;
+                case StudioMode.Organs:
+                    GrabOrgan(stroke.Pixel);
+                    break;
             }
 
             _dragFrom = stroke.Pixel;
@@ -504,6 +512,9 @@ public sealed partial class CharacterStudioWindow
             return;
 
         var by = _dragged;
+        if (_mode == StudioMode.Organs)
+            DropOrgan(_dragFrom.Value + by, by != Vector2i.Zero);
+
         var anchor = _dragAnchor;
         var frame = _mode == StudioMode.Frame;
         _movedBy = _dragArt != null ? by : null;

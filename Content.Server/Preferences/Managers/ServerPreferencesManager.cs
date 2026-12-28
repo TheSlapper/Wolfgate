@@ -175,7 +175,7 @@ namespace Content.Server.Preferences.Managers
                 else
                     profile = humanoid
                         .WithBankBalance(HumanoidCharacterProfile.DefaultBalance)
-                        .WithPersistentData([], [], []); // Mono
+                        .WithPersistentData([Content.Server._WG.Savings.WGStartingMoney.Mark()], [], []); // Mono // WOLFGATE(Savings): a new character is marked until it has been played
             }
 
             // WOLFGATE(Augments) START: a client save can't unlock augments; new priced ones are bought from the bank here
@@ -183,8 +183,14 @@ namespace Content.Server.Preferences.Managers
             var wgCharges = new List<WgAugmentCharge>(); // WOLFGATE(BankLedger): what was bought and sold back, for the ledger once it is saved
             if (!authoritative && profile is HumanoidCharacterProfile wgAugmented)
             {
-                wgAugmentsSettled = SettleAugments(userId, slot, ref wgAugmented,
-                    curPrefs.Characters.GetValueOrDefault(slot) as HumanoidCharacterProfile, wgSentBalance, wgCharges);
+                // WOLFGATE(CyborgModules): modules sold pay for augments too, and modules are bought out of what is left
+                var wgModuled = wgAugmented;
+                var wgStored = SellCyborgModules(userId, slot, ref wgAugmented,
+                    curPrefs.Characters.GetValueOrDefault(slot) as HumanoidCharacterProfile, wgCharges);
+                // wgAugmentsSettled = SettleAugments(userId, slot, ref wgAugmented,
+                //     curPrefs.Characters.GetValueOrDefault(slot) as HumanoidCharacterProfile, wgSentBalance, wgCharges);
+                wgAugmentsSettled = SettleAugments(userId, slot, ref wgAugmented, wgStored, wgSentBalance, wgCharges);
+                wgAugmentsSettled |= BuyCyborgModules(userId, slot, wgModuled, ref wgAugmented, wgStored, wgCharges);
                 profile = wgAugmented;
             }
             // WOLFGATE END
@@ -466,7 +472,11 @@ namespace Content.Server.Preferences.Managers
             var prefs = await _db.GetPlayerPreferencesAsync(userId, cancel);
             if (prefs is null)
             {
-                return await _db.InitPrefsAsync(userId, HumanoidCharacterProfile.Random(), cancel);
+                // WOLFGATE(Savings) START: the character a new account starts with is marked too
+                // return await _db.InitPrefsAsync(userId, HumanoidCharacterProfile.Random(), cancel);
+                var first = HumanoidCharacterProfile.Random().WithPersistentData([Content.Server._WG.Savings.WGStartingMoney.Mark()], [], []);
+                return await _db.InitPrefsAsync(userId, first, cancel);
+                // WOLFGATE END
             }
 
             return prefs;

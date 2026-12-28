@@ -399,6 +399,29 @@
       whitelist:
         components:
         - FloorTile
+    - id: BaseFlatpack
+      wgLabel: wg-borg-hand-flatpacks
+      wgEmpty: true
+      whitelist:
+        components:
+        - Flatpack
+    - id: MMI
+      wgLabel: wg-borg-hand-cyborg-parts
+      wgEmpty: true
+      whitelist:
+        components:
+        - BorgBrain
+        - AiRemoteBrain
+        - Flash # two go in an endoskeleton; a cyborg can't set one off
+        tags:
+        - BorgLArm
+        - BorgRArm
+        - BorgLLeg
+        - BorgRLeg
+        - BorgHead
+        - BorgTorso
+        - BorgIFFTSF
+        - BorgIFFPDV
     # WOLFGATE END
     - id: Beaker
       whitelist:
@@ -560,6 +583,12 @@
       whitelist:
         components:
         - WolfmedFluidPack
+    - id: Implanter
+      wgLabel: wg-borg-hand-implanter
+      wgEmpty: true
+      whitelist:
+        components:
+        - Implanter
   # WOLFGATE END
   - type: BorgModuleIcon
     icon: { sprite: Interface/Actions/actions_borg.rsi, state: treatment-module }
@@ -710,6 +739,12 @@
     layers:
     - state: service
     - state: icon-musique
+  # WOLFGATE(CyborgModules) START: any type can fit it
+  - type: Tag
+    tags:
+    - BorgModuleService
+    - BorgModuleGeneric
+  # WOLFGATE END
   - type: ItemBorgModule
     moduleId: Music # Frontier
     items:
@@ -783,6 +818,12 @@
     layers:
     - state: service
     - state: icon-clown
+  # WOLFGATE(CyborgModules) START: any type can fit it
+  - type: Tag
+    tags:
+    - BorgModuleService
+    - BorgModuleGeneric
+  # WOLFGATE END
   - type: ItemBorgModule
     moduleId: Clowning # Frontier
     items:

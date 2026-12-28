@@ -35,16 +35,25 @@ public sealed partial class DroppableBorgModuleSystem : EntitySystem
 
     private void WgFill(Entity<DroppableBorgModuleComponent> ent) // WOLFGATE(Cyborgs): was the body of OnMapInit
     {
-        _container.EnsureContainer<Container>(ent, ent.Comp.ContainerId);
+        var wgItems = _container.EnsureContainer<Container>(ent, ent.Comp.ContainerId); // WOLFGATE(Cyborgs): kept for the empty hands below
         var placeholders = _container.EnsureContainer<Container>(ent, ent.Comp.PlaceholderContainerId);
 
         foreach (var slot in ent.Comp.Items)
         {
+            // WOLFGATE(Cyborgs) START: a hand for something the module doesn't hand out
+            if (slot.WgEmpty)
+            {
+                _placeholder.WgSpawnEmpty(placeholders, wgItems, slot);
+                continue;
+            }
+            // WOLFGATE END
+
             // only the server runs mapinit, this wont make clientside entities
             var successful = TrySpawnInContainer(slot.Id, ent, ent.Comp.ContainerId, out var item);
             // this would only fail if the current entity is being terminated, which is impossible for mapinit
             DebugTools.Assert(successful, $"Somehow failed to insert {ToPrettyString(item)} into {ToPrettyString(ent)}");
             _placeholder.SpawnPlaceholder(placeholders, item!.Value, slot.Id, slot.Whitelist);
+            WgLinkCard(ent, item.Value); // WOLFGATE(Cyborgs): the module knows its own ID card
         }
 
         Dirty(ent);

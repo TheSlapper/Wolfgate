@@ -20,7 +20,11 @@ public sealed partial class WGFleshTickComponent : Component
     public float PulseInterval = 2f;
 
     [DataField]
-    public FixedPoint2 InjectionAmount = FixedPoint2.New(1);
+    public FixedPoint2 InjectionAmount = FixedPoint2.New(0.5);
+
+    /// <summary>How long it takes to pull a latched tick off by hand.</summary>
+    [DataField]
+    public TimeSpan PullOffDelay = TimeSpan.FromSeconds(1.5);
 
     [DataField]
     public FixedPoint2 BloodDrain = FixedPoint2.New(1);
@@ -30,6 +34,14 @@ public sealed partial class WGFleshTickComponent : Component
 
     [DataField]
     public int MaxTicksPerHost = 3;
+
+    /// <summary>How far from the middle of its host a latched tick sits. The ticks on one host spread out around it.</summary>
+    [DataField]
+    public float LatchedDistance = 0.2f;
+
+    /// <summary>How far from its host a tick is put down when pulled off by hand.</summary>
+    [DataField]
+    public float PutDownDistance = 0.8f;
 
     [DataField]
     public float RetirementTime = 120f;

@@ -292,6 +292,7 @@ scratch, so an unpicked augment comes off it.
 - [`Content.Server/_WG/Augments/WGAugmentSpawnSlot.cs`](WGAugmentSpawnSlot.cs)
 - [`Content.Server/_WG/Augments/WGAugmentSystem.cs`](WGAugmentSystem.cs)
 - [`Content.Server/_WG/Augments/WGAugmentSystem.Extract.cs`](WGAugmentSystem.Extract.cs)
+- [`Content.Server/_WG/Augments/WGAugmentSystem.GivenUp.cs`](WGAugmentSystem.GivenUp.cs)
 - [`Content.Server/_WG/Augments/WGAugmentSystem.Paid.cs`](WGAugmentSystem.Paid.cs)
 - [`Content.Server/_WG/Augments/WGAugmentSystem.Persistence.cs`](WGAugmentSystem.Persistence.cs)
 - [`Content.Server/_WG/Augments/WGAugmentSystem.Scavenge.cs`](WGAugmentSystem.Scavenge.cs)
@@ -396,6 +397,7 @@ scratch, so an unpicked augment comes off it.
 - [`Content.IntegrationTests/Tests/_WG/Augments/AugmentDropRetractTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/AugmentDropRetractTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Augments/AugmentEditorTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/AugmentEditorTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Augments/AugmentExtractionTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/AugmentExtractionTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Augments/AugmentEyesEmpTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/AugmentEyesEmpTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Augments/AugmentHaloBurstTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/AugmentHaloBurstTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Augments/AugmentHoloProjectorTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/AugmentHoloProjectorTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Augments/AugmentHudEyesTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Augments/AugmentHudEyesTest.cs)
@@ -548,6 +550,7 @@ scratch, so an unpicked augment comes off it.
   - an implant's damage buff joins the one a trait or a drug gave
 - [`Content.Shared/_Mono/Traits/Physical/TrapAvoiderSystem.cs`](../../../Content.Shared/_Mono/Traits/Physical/TrapAvoiderSystem.cs): some species avoid real traps by nature, but not every step trigger
 - [`Content.Shared/_Shitmed/Body/Systems/SharedBodySystem.PartAppearance.cs`](../../../Content.Shared/_Shitmed/Body/Systems/SharedBodySystem.PartAppearance.cs): a prosthetic takes its look along, or a limb that grows back is drawn as the prosthetic
+- [`Content.Shared/_Shitmed/BodyEffects/OrganEffectSystem.cs`](../../../Content.Shared/_Shitmed/BodyEffects/OrganEffectSystem.cs): an organ takes back only what it gave, so a body keeps a component of its own
 - [`Content.Shared/Body/Systems/SharedBodySystem.Parts.cs`](../../../Content.Shared/Body/Systems/SharedBodySystem.Parts.cs): a part cut loose for an augment isn't lost
 - [`Content.Shared/Damage/Systems/StaminaSystem.cs`](../../../Content.Shared/Damage/Systems/StaminaSystem.cs)
   - who dealt it and with what, for the hand shield

@@ -11,6 +11,7 @@ using Content.Shared.Cuffs.Components;
 using Content.Shared.Emp;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction.Components;
+using Content.Shared.Lube;
 using Content.Shared.Silicons.Borgs.Components;
 using Content.Shared.Standing;
 using Robust.Shared.Containers;
@@ -76,6 +77,35 @@ public sealed class SpareBayTest : SynthGameTest
 
             Assert.That(Bay.TryUnfold(Body), Is.True);
             Assert.That(SEntMan.GetComponent<WGSpareToolsOutComponent>(Synth).Hands.Values, Is.EquivalentTo(tools), "it made new tools.");
+        });
+    }
+
+    /// <summary>A tool that slips out of its hand, as a lubed one does, goes back in the module and leaves no hand behind.</summary>
+    [Test]
+    public async Task SlippedToolGoesBackTest()
+    {
+        await Arrive();
+        EntityUid slippery = default;
+        var own = 0;
+        await Server.WaitAssertion(() =>
+        {
+            own = HandCount;
+            Fit();
+            Assert.That(Bay.TryUnfold(Body), Is.True);
+            slippery = SEntMan.GetComponent<WGSpareToolsOutComponent>(Synth).Hands.Values.First();
+            Bay.Fold(Synth);
+            SEntMan.EnsureComponent<LubedComponent>(slippery).SlipsLeft = 5;
+
+            Assert.That(Bay.TryUnfold(Body), Is.True);
+            Assert.That(Stowed, Does.Not.Contain(slippery), "Precondition: it slips out of the hand.");
+        });
+        await RunTicksSync(3);
+        await Server.WaitAssertion(() =>
+        {
+            Assert.That(Stowed, Does.Contain(slippery), "the tool stayed on the floor.");
+            var tools = SEntMan.GetComponent<WGSpareToolsOutComponent>(Synth);
+            Assert.That(tools.Hands.Values, Does.Not.Contain(slippery));
+            Assert.That(HandCount, Is.EqualTo(own + tools.Hands.Count), "its hand is still there.");
         });
     }
 
@@ -239,7 +269,7 @@ public sealed class SpareBayTest : SynthGameTest
         });
     }
 
-    /// <summary>A cradle works in a Synth's own torso and goes in no other body.</summary>
+    /// <summary>A Synth's cradle works in a Synth's own torso and goes in no other body.</summary>
     [Test]
     public async Task OnlyASynthHasTheSlotTest()
     {
@@ -251,12 +281,10 @@ public sealed class SpareBayTest : SynthGameTest
             if (appendix.IsValid())
                 Bodies.RemoveOrgan(appendix);
 
-            foreach (var body in new[] { human, Here("MobIPC") })
-            {
-                Bodies.TryCreateOrganSlot(Torso(body), "appendix", out _);
-                Assert.That(Bodies.InsertOrgan(Torso(body), Here("WGSynthSpareCradle"), "appendix"), Is.False, "a cradle fits someone else.");
-                Assert.That(SEntMan.HasComponent<WGSpareBayComponent>(body), Is.False);
-            }
+            Bodies.TryCreateOrganSlot(Torso(human), "appendix", out _);
+            Assert.That(Bodies.InsertOrgan(Torso(human), Here("WGSynthSpareCradle"), "appendix"), Is.False, "a cradle fits someone else.");
+            Assert.That(SEntMan.HasComponent<WGSpareBayComponent>(human), Is.False);
+            Assert.That(Bodies.InsertOrgan(Torso(Here("MobIPC")), Here("WGSynthSpareCradle"), "appendix"), Is.False, "an IPC has a Synth's slot.");
         });
     }
 

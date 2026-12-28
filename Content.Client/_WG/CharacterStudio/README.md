@@ -41,14 +41,16 @@ body** to turn the species artwork into editable parts. Hair, facial hair and un
   wrong with the body is said beside them, and clicking that goes to the part at fault.
 - **Tasks**, in the body's inspector, lists all of that and what was likely forgotten: parts drawn in some
   facings only, attached to nothing, wearing nothing or holding items nowhere in particular. Each goes to its place.
+  The layers of a tail count together: a view one of them draws isn't missing from the others.
 - **Body stats** lists what the body changes in play next to a human's (`BodyRigShapeSystem.Stats`). It is a column of its
   own on a screen with room for one, and otherwise takes the inspector's place until something is picked.
 - The **library** at the top holds saved bodies and markings. Save keeps what changed there; Save and wear also puts
-  everything open on the character. Save as new makes a new item of the picked marking, or else of the body. A save that
+  everything open on the character. Organs are in no library, so both put them on. Save as new makes a new item of the picked marking, or else of the body. A save that
   is refused goes to the part at fault. Saving the creator leaves a studio open on the same character as it is.
 - **Browse...** opens the library window: the player's bodies and parts, and those other players share, with a
   picture of each. A part is kept with **Keep part** in its inspector, and added to a body from there. Bodies and
-  parts can also go to a `.wgbody` file in the CharacterStudio folder of the game data, and be imported from one.
+  parts can also go to a `.wgbody.dat` file in the CharacterStudio folder of the game data, and be imported from one.
+  Older `.wgbody` files import too.
 - **Unsaved work** is kept on the player's disk five seconds after an edit (`CharacterStudio/draft-<server>-<account>-<slot>.bin`), and
   offered when the studio opens again after a crash or a lost connection.
 
@@ -93,6 +95,7 @@ or marking at a time with the pauses the server asks for, and what was drawn on 
 - [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioWindow.Layers.cs`](UI/CharacterStudioWindow.Layers.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioWindow.Library.cs`](UI/CharacterStudioWindow.Library.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioWindow.Motion.cs`](UI/CharacterStudioWindow.Motion.cs)
+- [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioWindow.Organs.cs`](UI/CharacterStudioWindow.Organs.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioWindow.Preview.cs`](UI/CharacterStudioWindow.Preview.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioWindow.Sharing.cs`](UI/CharacterStudioWindow.Sharing.cs)
 - [`Content.Client/_WG/CharacterStudio/UI/CharacterStudioWindow.Stats.cs`](UI/CharacterStudioWindow.Stats.cs)
@@ -110,6 +113,7 @@ or marking at a time with the pauses the server asks for, and what was drawn on 
 ### Integration tests
 
 - [`Content.IntegrationTests/Tests/_WG/CharacterStudio/CharacterStudioTest.cs`](../../../Content.IntegrationTests/Tests/_WG/CharacterStudio/CharacterStudioTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/CharacterStudio/StudioTailChecklistTest.cs`](../../../Content.IntegrationTests/Tests/_WG/CharacterStudio/StudioTailChecklistTest.cs)
 
 ### Unit tests
 

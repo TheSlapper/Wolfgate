@@ -11,7 +11,7 @@ drydock-console-transaction-failed = The transaction failed.
 drydock-console-started = Repair started: { $count } { $count ->
     [one] item
    *[other] items
-} for { $price } cr.
+} for { $price } thlr.
 drydock-console-voucher-used = Repair started: { $count } { $count ->
     [one] item
    *[other] items
@@ -28,11 +28,11 @@ drydock-console-finished = Work complete on { $ship }.
 drydock-console-finished-skipped = Work complete on { $ship }. Skipped { $count } { $count ->
     [one] item
    *[other] items
-} the cranes couldn't do. Refunded: { $refund } cr.
-drydock-console-aborted = Ship left the berth. Unfinished work refunded: { $refund } cr.
-drydock-console-aborted-power = The cranes lost power. Unfinished work refunded: { $refund } cr.
-drydock-refund-waiting = Another { $amount } cr. will be refunded once the bank finishes a payment.
-drydock-refund-lost = { $amount } cr. could not be refunded.
+} the cranes couldn't do. Refunded: { $refund } thlr.
+drydock-console-aborted = Ship left the berth. Unfinished work refunded: { $refund } thlr.
+drydock-console-aborted-power = The cranes lost power. Unfinished work refunded: { $refund } thlr.
+drydock-refund-waiting = Another { $amount } thlr will be refunded once the bank finishes a payment.
+drydock-refund-lost = { $amount } thlr could not be refunded.
 drydock-console-no-power = The cranes have no power.
 drydock-console-cranes-blocked = The cranes' arms are blocked.
 drydock-console-crane-busy = This crane is already working for another console.
@@ -88,6 +88,7 @@ drydock-module-removed = Removed { $module } from slot { $slot }.
 drydock-record-no-record = This ship has no repair record to change.
 drydock-record-not-owner = Only the ship's owner can change its repair record. Carry the ship's deed.
 drydock-record-damaged = Repair the ship first. Only an undamaged ship can be recorded.
+drydock-record-tube-out = Retract the ship's docking umbilical first.
 drydock-record-unchanged = The ship already matches its repair record.
 drydock-record-only-uncovered = Nothing to record. These can't be covered: { $parts }.
 drydock-record-offer = Recording the ship's current fit costs { $price } thlr. Press again within { $seconds } seconds to pay.

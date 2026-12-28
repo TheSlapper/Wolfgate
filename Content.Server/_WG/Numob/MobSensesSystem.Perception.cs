@@ -1,3 +1,4 @@
+using Content.Server._WG.Performance;
 using Robust.Server.GameObjects;
 using Content.Shared.GameTicking;
 using System.Linq;
@@ -30,6 +31,8 @@ public sealed partial class MobSensesSystem
     [Dependency] private StandingStateSystem _standing = default!;
     [Dependency] private OccluderSystem _occluder = default!;
     [Dependency] private IPrototypeManager _prototype = default!;
+    [Dependency] private SharedContainerSystem _containers = default!;
+    [Dependency] private WGLightIndexSystem _lightIndex = default!;
 
     private const float StillSpeed = 0.2f;
     private const float GunshotSound = 1.4f;
@@ -50,7 +53,7 @@ public sealed partial class MobSensesSystem
     private static readonly TimeSpan SoundGap = TimeSpan.FromSeconds(0.75);
 
     private readonly WGStampedSet<EntityUid> _noticed = new();
-    private readonly HashSet<Entity<PointLightComponent>> _lights = new();
+    private readonly List<Entity<PointLightComponent>> _lights = new();
     private readonly List<EntityUid> _fading = new();
     private readonly HashSet<Entity<MobSensesComponent>> _hearers = new();
     private readonly Dictionary<(MapId Map, Vector2i Cell, float Radius), List<Entity<MobSensesComponent>>> _hearersAt = new();
@@ -124,8 +127,12 @@ public sealed partial class MobSensesSystem
     /// <summary>Has one mob that fights the entity and sees it bark about what it just did.</summary>
     private void Watched(EntityUid subject, MobBarkKind kind)
     {
+        var reach = LongestHearing();
+        if (reach <= 0f)
+            return;
+
         _watchers.Clear();
-        _lookup.GetEntitiesInRange(_transform.GetMapCoordinates(subject), _hearingRange, _watchers,
+        _lookup.GetEntitiesInRange(_transform.GetMapCoordinates(subject), reach, _watchers,
             LookupFlags.Uncontained);
         foreach (var (watcher, senses) in _watchers)
         {
@@ -223,6 +230,25 @@ public sealed partial class MobSensesSystem
     }
 
     /// <summary>
+    /// The longest hearing range of any awake mob, 0 with none awake. An upper bound for lookups, worked out once a
+    /// second and including traits with unusually long hearing.
+    /// </summary>
+    private float LongestHearing()
+    {
+        var now = _timing.CurTime;
+        if (now >= _hearingSample && now < _hearingSample + HearingSampleGap)
+            return _hearingRange;
+
+        _hearingSample = now;
+        _hearingRange = 0f;
+        var listeners = EntityQueryEnumerator<MobSensesComponent, ActiveNPCComponent>();
+        while (listeners.MoveNext(out _, out var senses, out _))
+            _hearingRange = MathF.Max(_hearingRange, senses.HearingRange);
+
+        return _hearingRange;
+    }
+
+    /// <summary>
     /// Alerts unfriendly mobs in earshot of a loud sound, and raises their awareness of a quiet one's source.
     /// </summary>
     public void Hear(MapCoordinates origin, EntityUid source, float loudness, bool loud)
@@ -231,20 +257,12 @@ public sealed partial class MobSensesSystem
             return;
 
         var now = _timing.CurTime;
-        if (now < _hearingSample || now >= _hearingSample + HearingSampleGap)
-        {
-            _hearingSample = now;
-            _hearingRange = 0f;
-            var listeners = EntityQueryEnumerator<MobSensesComponent, ActiveNPCComponent>();
-            while (listeners.MoveNext(out _, out var listenerSenses, out _))
-                _hearingRange = MathF.Max(_hearingRange, listenerSenses.HearingRange);
-        }
-
-        if (_hearingRange <= 0f)
+        var reach = LongestHearing();
+        if (reach <= 0f)
             return;
 
         var fight = loud && TryComp<MobSensesComponent>(source, out var fighter) && fighter.Hostile != null ? fighter : null;
-        foreach (var (listener, senses) in HearersNear(origin, _hearingRange * loudness))
+        foreach (var (listener, senses) in HearersNear(origin, reach * loudness))
         {
             // A quiet sound only matters to a mob with no hostile yet.
             if (senses.Deleted
@@ -568,13 +586,16 @@ public sealed partial class MobSensesSystem
         if (level >= enough)
             return Math.Min(level, 1f);
 
-        // Lights in the open come from the lookup without walking any container. Carried ones come from the faction
-        // members in range, whose light is cached, as a lookup into every inventory in range costs far more.
+        // Lights in the open come from the filed lights. Carried ones come from the faction members in range, whose
+        // light is cached.
         var own = _transform.GetMapCoordinates(uid, xform);
         _lights.Clear();
-        _lookup.GetEntitiesInRange(own, range, _lights, LookupFlags.Uncontained | LookupFlags.Approximate);
+        _lightIndex.GetLights(own, range, _lights);
         foreach (var light in _lights)
         {
+            if (!Shines(light.Comp) || _containers.IsEntityOrParentInContainer(light))
+                continue;
+
             level += Shine(light, own);
             if (level >= enough)
                 return Math.Min(level, 1f);

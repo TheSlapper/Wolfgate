@@ -12,7 +12,7 @@ wg-character-studio-shared-tooltip = Show this item for all your characters when
 wg-character-studio-delete = Delete
 wg-character-studio-delete-tooltip = Remove this item from your library. If it's open in the studio, you can keep editing it.
 wg-character-studio-save = Save
-wg-character-studio-save-tooltip = Update the library copy and apply the changes if your character is wearing it.
+wg-character-studio-save-tooltip = Update the library copy and apply the changes if your character is wearing it. Organs are always applied.
 wg-character-studio-save-new = Save as new
 wg-character-studio-save-new-tooltip = Save a separate copy of the body or selected marking. The original stays in your library.
 wg-character-studio-reason-save-new = Select a marking, or make a custom body.
@@ -93,7 +93,7 @@ wg-character-studio-brush-size = { $size } px
 wg-character-studio-brush-smaller = Smaller brush (-)
 wg-character-studio-brush-larger = Larger brush (=)
 wg-character-studio-brush-tooltip = Set the pencil, eraser and glow brush width in pixels with - and =. Fill is unaffected.
-wg-character-studio-merge = Merge down
+wg-character-studio-merge = Merge Down
 wg-character-studio-merge-tooltip = Draw the selected layer onto the one under it.
 wg-character-studio-merge-marking-tooltip = Draw this marking onto { $name } and take it off the list. Saved copies stay in your library.
 wg-character-studio-merge-part-tooltip = Draw this part onto { $name }, the part it's attached to. It then wears that part's clothing.

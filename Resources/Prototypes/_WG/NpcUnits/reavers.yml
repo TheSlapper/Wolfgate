@@ -1,0 +1,81 @@
+# Reavers for the NPC Units window, in the gear their ship crews wear. They need no air, as their crews don't.
+- type: wgNpcUnit
+  id: WGNpcUnitReaverRaider
+  name: wg-npc-units-reaver-raider
+  group: wg-npc-units-group-reavers
+  traits: [ WGReaverCrew ]
+  components:
+  - type: PirateAccent
+  - type: WGNpcIntent
+    set: WGIntentsReaver
+  - type: PressureImmunity
+  - type: BreathingImmunity
+  config:
+    faction: WGAshfallReavers
+    species: [ Human, Human, Reptilian, Reptilian, Dwarf, Vulpkanin, Tajaran, Rodentia, Arachnid, Moth ]
+    names: WGCrewProfilePirate
+    outfits: [ WGCrewPirateHand ]
+    weapon: WeaponSubMachineGunC20r
+    sidearm: WeaponPistolMk58
+    suit: WGClothingOuterHardsuitReaver
+    skill: Green
+
+- type: wgNpcUnit
+  id: WGNpcUnitReaverRifleman
+  name: wg-npc-units-reaver-rifleman
+  group: wg-npc-units-group-reavers
+  traits: [ WGReaverCrew ]
+  components:
+  - type: PirateAccent
+  - type: WGNpcIntent
+    set: WGIntentsReaver
+  - type: PressureImmunity
+  - type: BreathingImmunity
+  config:
+    faction: WGAshfallReavers
+    species: [ Human, Human, Reptilian, Reptilian, Dwarf, Vulpkanin, Tajaran, Rodentia, Arachnid, Moth ]
+    names: WGCrewProfilePirate
+    outfits: [ WGCrewPirateRifle ]
+    skill: Regular
+
+- type: wgNpcUnit
+  id: WGNpcUnitReaverHeavy
+  name: wg-npc-units-reaver-heavy
+  group: wg-npc-units-group-reavers
+  traits: [ WGReaverCrew ]
+  components:
+  - type: PirateAccent
+  - type: WGNpcIntent
+    set: WGIntentsReaver
+  - type: PressureImmunity
+  - type: BreathingImmunity
+  config:
+    faction: WGAshfallReavers
+    species: [ Human, Human, Reptilian, Reptilian, Dwarf, Vulpkanin, Tajaran, Rodentia, Arachnid, Moth ]
+    names: WGCrewProfilePirate
+    outfits: [ WGCrewPirateBruiser ]
+    weapon: WeaponLightMachineGunL6
+    sidearm: WeaponPistolMk58
+    spares: 2
+    skill: Veteran
+
+- type: wgNpcUnit
+  id: WGNpcUnitReaverCaptain
+  name: wg-npc-units-reaver-captain
+  group: wg-npc-units-group-reavers
+  traits: [ WGReaverCrew ]
+  components:
+  - type: PirateAccent
+  - type: WGNpcIntent
+    set: WGIntentsReaver
+  - type: PressureImmunity
+  - type: BreathingImmunity
+  config:
+    faction: WGAshfallReavers
+    species: [ Human, Human, Reptilian, Reptilian, Dwarf, Vulpkanin, Tajaran, Rodentia, Arachnid, Moth ]
+    names: WGCrewProfilePirate
+    outfits: [ WGCrewPirateOfficer ]
+    weapon: WeaponRifleVympel
+    sidearm: WeaponPistolMk58
+    suit: WGClothingOuterHardsuitReaverCombat
+    skill: Elite

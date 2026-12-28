@@ -18,6 +18,7 @@ Only files under the Starlight License or MPL-2.0 must mark every edit, so for o
 - [`Content.Client/_Mono/Blocking/BlockingVisualsSystem.cs`](../../Content.Client/_Mono/Blocking/BlockingVisualsSystem.cs)
   - post-shader flags are set through SpriteSystem since engine 291
   - engine 291 ignores the sprite-wide GetScreenTexture/RaiseShaderEvent; they are per post-shader now
+- [`Content.Client/_Mono/FireControl/UI/FireControlNavControl.cs`](../../Content.Client/_Mono/FireControl/UI/FireControlNavControl.cs): the weapon's grid can be gone until the next state
 - [`Content.Client/_Mono/PlantAnalyzer/PlantAnalyzerPredictionSystem.cs`](../../Content.Client/_Mono/PlantAnalyzer/PlantAnalyzerPredictionSystem.cs): was 0.01, so the slightest drift silently cancelled the scan
 - [`Content.Client/_Mono/Tiles/TileEntityShaderSystem.cs`](../../Content.Client/_Mono/Tiles/TileEntityShaderSystem.cs): engine 291 ignores the sprite-wide RaiseShaderEvent; it is per post-shader now
 - [`Content.Client/_NF/Guidebook/Controls/GuideMedicalSource.xaml.cs`](../../Content.Client/_NF/Guidebook/Controls/GuideMedicalSource.xaml.cs)
@@ -62,6 +63,7 @@ Only files under the Starlight License or MPL-2.0 must mark every edit, so for o
   - post-shader flags are set through SpriteSystem since engine 291
   - wizden#38042 and #34876, both displacement shaders
   - engine 291 ignores the sprite-wide RaiseShaderEvent; it is per post-shader now
+- [`Content.Client/Holopad/HolopadWindow.xaml.cs`](../../Content.Client/Holopad/HolopadWindow.xaml.cs): names and job titles are typed by players, and a stray bracket in one threw
 - [`Content.Client/Inventory/StrippableBoundUserInterface.cs`](../../Content.Client/Inventory/StrippableBoundUserInterface.cs): strip rows past the sixth that the window grows to fit
 - [`Content.Client/Light/EntitySystems/SunShadowSystem.cs`](../../Content.Client/Light/EntitySystems/SunShadowSystem.cs): at round start the time can be negative or sit exactly on the first entry, which fell through to the throw; wrap it into the last span instead.
 - [`Content.Client/Light/RgbLightControllerSystem.cs`](../../Content.Client/Light/RgbLightControllerSystem.cs): wizden#34876, unshaded layers on displaced wearers
@@ -75,17 +77,28 @@ Only files under the Starlight License or MPL-2.0 must mark every edit, so for o
 - [`Content.Client/MachineLinking/UI/SignalTimerWindow.xaml.cs`](../../Content.Client/MachineLinking/UI/SignalTimerWindow.xaml.cs): restore the licence header removed by Kill Spdx
 - [`Content.Client/NightVision/NightVisionSystem.cs`](../../Content.Client/NightVision/NightVisionSystem.cs): relayed gear sits on the item, so refresh the local wearer instead
 - [`Content.Client/Parallax/ParallaxSystem.cs`](../../Content.Client/Parallax/ParallaxSystem.cs): a map without a Parallax component falls back to this name, so load it or space is black
+- [`Content.Client/Pinpointer/UI/NavMapControl.cs`](../../Content.Client/Pinpointer/UI/NavMapControl.cs)
+  - a deleted grid or console is skipped below without an error every frame
+  - a deleted grid is skipped below without an error every frame
 - [`Content.Client/Polymorph/Systems/ChameleonProjectorSystem.cs`](../../Content.Client/Polymorph/Systems/ChameleonProjectorSystem.cs): the source's hover outline comes along as a post-shader, which the disguise would keep
 - [`Content.Client/Projectiles/ProjectileSystem.cs`](../../Content.Client/Projectiles/ProjectileSystem.cs): restore the licence header removed by Kill Spdx
+- [`Content.Client/Shuttles/Systems/ShuttleSystem.Console.cs`](../../Content.Client/Shuttles/Systems/ShuttleSystem.Console.cs): nullspace for one whose map or grid is gone
 - [`Content.Client/Shuttles/UI/BaseShuttleControl.xaml.cs`](../../Content.Client/Shuttles/UI/BaseShuttleControl.xaml.cs)
   - v291 Box2 asserts on inverted corners in debug builds; order them
   - batch radar edges so huge grids don't overflow the game thread stack
-- [`Content.Client/Shuttles/UI/ShuttleMapControl.xaml.cs`](../../Content.Client/Shuttles/UI/ShuttleMapControl.xaml.cs): zoom out past the 5-25k FTL drive ranges
+- [`Content.Client/Shuttles/UI/ShuttleDockControl.xaml.cs`](../../Content.Client/Shuttles/UI/ShuttleDockControl.xaml.cs): the viewed dock's grid can be gone until the next state
+- [`Content.Client/Shuttles/UI/ShuttleMapControl.xaml.cs`](../../Content.Client/Shuttles/UI/ShuttleMapControl.xaml.cs)
+  - zoom out past the 5-25k FTL drive ranges
+  - its map or grid is gone until the next ping
+  - one whose map or grid is gone is skipped below
+  - its map or grid can be gone
+  - not drawn at the map's centre instead
 - [`Content.Client/Stealth/StealthSystem.cs`](../../Content.Client/Stealth/StealthSystem.cs)
   - post-shader flags are set through SpriteSystem since engine 291
   - engine 291 ignores the sprite-wide GetScreenTexture/RaiseShaderEvent; they are per post-shader now
 - [`Content.Client/Store/Ui/StoreBoundUserInterface.cs`](../../Content.Client/Store/Ui/StoreBoundUserInterface.cs): was never injected, so searching a store threw
 - [`Content.Client/UserInterface/Controls/ListContainer.cs`](../../Content.Client/UserInterface/Controls/ListContainer.cs): rejoin the group, engine v291 drops it when a button leaves the tree
+- [`Content.Client/UserInterface/Systems/Actions/ActionUIController.cs`](../../Content.Client/UserInterface/Systems/Actions/ActionUIController.cs): a click that isn't a drag uses the action, as on the hotbar
 - [`Content.Client/UserInterface/Systems/Admin/AdminUIController.cs`](../../Content.Client/UserInterface/Systems/Admin/AdminUIController.cs): a HUD layout swap rebuilds the button visible
 - [`Content.Client/UserInterface/Systems/Chat/ChatUIController.cs`](../../Content.Client/UserInterface/Systems/Chat/ChatUIController.cs): an unlimited check warns when the eye lags a long teleport
 - [`Content.Client/UserInterface/Systems/Chat/Widgets/ChatBox.xaml.cs`](../../Content.Client/UserInterface/Systems/Chat/Widgets/ChatBox.xaml.cs): Replay seeks and filter changes rebuild the output from scratch.
@@ -107,10 +120,16 @@ Only files under the Starlight License or MPL-2.0 must mark every edit, so for o
   - dispose skips a pair the test already returned
   - a returned pair can be borrowed by another test before this test's `await using` disposes it
 - [`Content.IntegrationTests/Pair/TestPair.Recycle.cs`](../../Content.IntegrationTests/Pair/TestPair.Recycle.cs)
+  - the chat history is cleared on return
+  - the lobby screen reset on return
   - the preset reset on recycle
   - pooled client windows are closed on return
   - a window left open covers the next test's UI
+  - a full history drops its oldest lines in the middle of a later test
+  - a lobby left on character setup hides its main view from the next test
+  - the pooled client keeps its lobby screen across tests, and character setup hides the lobby's own panels
   - the pooled client keeps its windows across tests, and one left open intercepts the next test's clicks
+  - many tests count chat lines from where the history stood, which only holds while none are trimmed
   - the ticker keeps its preset across tests, and one left set starts the next test's round with its rules
 - [`Content.IntegrationTests/PoolManager.Cvars.cs`](../../Content.IntegrationTests/PoolManager.Cvars.cs): a round-restart vote throws on a dummy session's join
 - [`Content.IntegrationTests/Tests/_NF/ShipyardTests.cs`](../../Content.IntegrationTests/Tests/_NF/ShipyardTests.cs)
@@ -235,6 +254,9 @@ Only files under the Starlight License or MPL-2.0 must mark every edit, so for o
 - [`Content.Server/Construction/Conditions/MachineFrameComplete.cs`](../../Content.Server/Construction/Conditions/MachineFrameComplete.cs): the count still missing, not the total
 - [`Content.Server/Construction/ConstructionSystem.Interactions.cs`](../../Content.Server/Construction/ConstructionSystem.Interactions.cs): a tag or component step takes one item off a stack, not the whole stack
 - [`Content.Server/Damage/Systems/DamageOtherOnHitSystem.cs`](../../Content.Server/Damage/Systems/DamageOtherOnHitSystem.cs): restore the licence header removed by Kill Spdx
+- [`Content.Server/DeviceLinking/Systems/AutoLinkSystem.cs`](../../Content.Server/DeviceLinking/Systems/AutoLinkSystem.cs)
+  - a loaded grid is map-initialised while paused, which hid every receiver on it from this query
+  - links the mapper saved stay as they are; linking the defaults would replace them
 - [`Content.Server/DeviceLinking/Systems/SignalTimerSystem.cs`](../../Content.Server/DeviceLinking/Systems/SignalTimerSystem.cs): restore the licence header removed by Kill Spdx
 - [`Content.Server/DeviceNetwork/Systems/SingletonDeviceNetServerSystem.cs`](../../Content.Server/DeviceNetwork/Systems/SingletonDeviceNetServerSystem.cs)
   - Active defaults to true, so every server built broadcast its list before it was ever chosen
@@ -255,6 +277,7 @@ Only files under the Starlight License or MPL-2.0 must mark every edit, so for o
   - a freed tile is never scheduled earlier than the current iteration.
   - a blocker never clears earlier than the current iteration.
 - [`Content.Server/Explosion/EntitySystems/TriggerSystem.cs`](../../Content.Server/Explosion/EntitySystems/TriggerSystem.cs): restore the licence header removed by Kill Spdx
+- [`Content.Server/GameTicking/GameTicker.Player.cs`](../../Content.Server/GameTicking/GameTicker.Player.cs): a player who joins before the first round has its number has no round to be listed in yet
 - [`Content.Server/GameTicking/GameTicker.Spawning.cs`](../../Content.Server/GameTicking/GameTicker.Spawning.cs): OwO accent removed
 - [`Content.Server/Gateway/Systems/GatewaySystem.cs`](../../Content.Server/Gateway/Systems/GatewaySystem.cs)
   - unlink gateways pointing at a deleted destination
@@ -379,12 +402,19 @@ Only files under the Starlight License or MPL-2.0 must mark every edit, so for o
 - [`Content.Shared/_Goobstation/Factory/StartableMachineComponent.cs`](../../Content.Shared/_Goobstation/Factory/StartableMachineComponent.cs): restore the licence header removed by Kill Spdx
 - [`Content.Shared/_Goobstation/Factory/StartableMachineSystem.cs`](../../Content.Shared/_Goobstation/Factory/StartableMachineSystem.cs): restore the licence header removed by Kill Spdx
 - [`Content.Shared/_Goobstation/Factory/StorageBinComponent.cs`](../../Content.Shared/_Goobstation/Factory/StorageBinComponent.cs): restore the licence header removed by Kill Spdx
+- [`Content.Shared/_Goobstation/StationRadio/Components/StationRadioReceiverComponent.cs`](../../Content.Shared/_Goobstation/StationRadio/Components/StationRadioReceiverComponent.cs): any rig used to stop every radio in the game
 - [`Content.Shared/_Goobstation/StationRadio/Systems/StationRadioReceiverSystem.cs`](../../Content.Shared/_Goobstation/StationRadio/Systems/StationRadioReceiverSystem.cs)
   - the track's audio entity despawns when it ends, and a volume is not a gain
   - one place that mutes or restores the playing track
   - see WgSetAudible
   - forget a finished track's audio entity, whose uid would otherwise still be networked
-- [`Content.Shared/_Goobstation/StationRadio/Systems/VinylPlayerSystem.cs`](../../Content.Shared/_Goobstation/StationRadio/Systems/VinylPlayerSystem.cs): forget a finished track's audio entity, whose uid would otherwise still be networked
+- [`Content.Shared/_Goobstation/StationRadio/Systems/VinylPlayerSystem.cs`](../../Content.Shared/_Goobstation/StationRadio/Systems/VinylPlayerSystem.cs)
+  - a rig plays on its own station only
+  - power coming back stopped the radios too, and those of every other rig
+  - only the radios that play this one
+  - a rig plays on the radios of its own station or ship, not on every radio in the game
+  - a rig has the radios of its own station or ship
+  - forget a finished track's audio entity, whose uid would otherwise still be networked
 - [`Content.Shared/_Mono/BlackFlash/BlackFlashComponent.cs`](../../Content.Shared/_Mono/BlackFlash/BlackFlashComponent.cs)
   - resolve the Black Flash damage specification type
   - document the armed action's flat damage bonus
@@ -426,6 +456,7 @@ Only files under the Starlight License or MPL-2.0 must mark every edit, so for o
 - [`Content.Shared/_RMC14/Weapons/Ranged/Prediction/PredictedProjectileHitEvent.cs`](../../Content.Shared/_RMC14/Weapons/Ranged/Prediction/PredictedProjectileHitEvent.cs): restore the licence header removed by Kill Spdx
 - [`Content.Shared/_RMC14/Weapons/Ranged/Prediction/PredictedProjectileServerComponent.cs`](../../Content.Shared/_RMC14/Weapons/Ranged/Prediction/PredictedProjectileServerComponent.cs): restore the licence header removed by Kill Spdx
 - [`Content.Shared/_RMC14/Weapons/Ranged/Prediction/SharedGunPredictionSystem.cs`](../../Content.Shared/_RMC14/Weapons/Ranged/Prediction/SharedGunPredictionSystem.cs): restore the licence header removed by Kill Spdx
+- [`Content.Shared/Access/Systems/IdExaminableSystem.cs`](../../Content.Shared/Access/Systems/IdExaminableSystem.cs): a card's name and job title are typed by players
 - [`Content.Shared/Atmos/EntitySystems/SharedGasTankSystem.cs`](../../Content.Shared/Atmos/EntitySystems/SharedGasTankSystem.cs): magboots that hold gas raise this event for their magnets too
 - [`Content.Shared/Blocking/BlockingSystem.User.cs`](../../Content.Shared/Blocking/BlockingSystem.User.cs)
   - throttles the shield refusal popup
@@ -434,10 +465,6 @@ Only files under the Starlight License or MPL-2.0 must mark every edit, so for o
   - the attempt repeats every tick while the trigger is held
 - [`Content.Shared/CCVar/CCVars.Game.cs`](../../Content.Shared/CCVar/CCVars.Game.cs): off, froze round end for 45 s at 90 players
 - [`Content.Shared/Chemistry/EntitySystems/SharedSolutionContainerSystem.cs`](../../Content.Shared/Chemistry/EntitySystems/SharedSolutionContainerSystem.cs): an emptied glass drops its last drink's sprite
-- [`Content.Shared/Climbing/Systems/ClimbSystem.cs`](../../Content.Shared/Climbing/Systems/ClimbSystem.cs)
-  - self-climbing uses one tile of reach in both the panel and drag-and-drop
-  - a moving surface can leave self-climb range during the delay
-  - cap center distance because interaction reach measures the gap between fixtures
 - [`Content.Shared/Clothing/EntitySystems/HideLayerClothingSystem.cs`](../../Content.Shared/Clothing/EntitySystems/HideLayerClothingSystem.cs)
   - a modsuit seal adds and removes this on a worn helmet, which raises no equip events
   - layers follow the component while the clothing is worn
@@ -476,6 +503,9 @@ Only files under the Starlight License or MPL-2.0 must mark every edit, so for o
   - for DoorComponent below
   - a door can be emagged again, but the demag needs the mark to undo it
 - [`Content.Shared/Ensnaring/SharedEnsnareableSystem.cs`](../../Content.Shared/Ensnaring/SharedEnsnareableSystem.cs): no container moves while either side is being deleted; removing it then threw
+- [`Content.Shared/Examine/ExamineSystemShared.cs`](../../Content.Shared/Examine/ExamineSystemShared.cs)
+  - text a player wrote, such as a paper label, may hold a stray bracket; it is shown as it is
+  - as in PushMarkup
 - [`Content.Shared/Gibbing/Systems/GibbingSystem.cs`](../../Content.Shared/Gibbing/Systems/GibbingSystem.cs)
   - bodiless giblets are skipped when flung.
   - bodiless dropped contents are skipped instead of flung.

@@ -123,9 +123,6 @@ namespace Content.Server.NPC.Systems
             if (HasComp<ActorComponent>(uid)) // WOLFGATE(NpcCrew): a mob someone plays, such as a possessing admin, has no AI to wake
                 return;
 
-            if (WgWakeLater(uid)) // WOLFGATE(Numob): a wake during the HTN loop waits for it to end
-                return;
-
             Log.Debug($"Waking {ToPrettyString(uid)}");
             EnsureComp<ActiveNPCComponent>(uid);
         }
@@ -175,7 +172,7 @@ namespace Content.Server.NPC.Systems
 
             WgStepSleepPass(frameTime); // WOLFGATE(Performance): process the next slice of the sleep/wake snapshot
             // Add your system here.
-            WgUpdateHtn(frameTime); // WOLFGATE(Numob): the HTN loop, waking NPCs it asked to wake after it
+            _htn.UpdateNPC(ref _count, _maxUpdates, frameTime);
 
             ActiveGauge.Set(Count<ActiveNPCComponent>());
         }

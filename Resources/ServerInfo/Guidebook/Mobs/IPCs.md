@@ -31,6 +31,8 @@
 
   Shortband ([color=#CC6633]:d[/color]) is built in. It needs no key and stays when your keys are cut out, but it only reaches radios nearby.
 
+  So is Trinary ([color=#1fb0ff]:\][/color]), the machines' own channel, which reaches everywhere.
+
   ## Your Chassis
   The [color=yellow]Chassis panel[/color] action shows all your parts and components, with the controls for them. It works even while you are downed. [Synths and You](WGSynthsAndYou) explains the rest of it.
 
@@ -38,6 +40,29 @@
   - [color=yellow]Loose limbs:[/color] your limbs come off more easily than flesh ones, but they never rot. Click a limb on your body to put it back. It stays slow and clumsy until its joint is repaired with a cable coil.
   - [color=yellow]Isolating a limb:[/color] the panel can cut the servos and sensors in an arm, hand, leg or foot. The limb stops hurting and stops working until you restore it. Damage to it still counts.
   - [color=yellow]Overclocking:[/color] you move about a quarter faster, but you drain power several times as fast and heat up. Keep it on and you throw sparks and short out your limbs. It won't start on low power.
+
+  ## Chassis Fittings
+
+  Your chest holds a [color=yellow]spare bay[/color] for one cyborg module, an [color=yellow]energy coil[/color] you fill at an APC and spend by touch, and a [color=yellow]converter[/color] that breaks scrap down and prints simple things. They run on your power cell and are on the FITTINGS tab of the chassis panel. The [Synth page](Synth) explains all three. The converter is no stomach: you still don't eat.
+
+  Your positronic brain also runs programs, such as one that repeats a job on everything beside you. They add to your draw while they run. You start with [color=yellow]Brownout[/color], which saves power while you stay still. They are on the same tab and page.
+
+  ## Plugging Into a Ship
+
+  With leave from a ship's owner, you can buckle into a chair beside the helm, right-click the helm and [color=yellow]plug in[/color] to work the ship's doors, air and lights through its cameras. It takes 0.35 charge a second on top of your own draw, so a standard cell lasts 12 minutes. The [Synth page](Synth) explains the rest.
+
+  ## Moving Into an AI Core
+
+  You can leave your body and become the AI of an empty core: right-click it and pick [color=yellow]Move Into the Core[/color]. Your body stays behind, helpless and using charge. [Machine Systems](WGMachineSystems) explains the rest.
+
+  ## With an Organic Body
+
+  An IPC with the Organic biotype has a body of flesh in place of the chassis. It eats, breathes and is treated with medicine, and it has no chassis panel, no fittings and no Change Screen.
+
+  - It can still plug into a ship. It uses no charge and comes back dazed: 10 seconds slower and short of breath.
+  - It can still move into an AI core. The body it leaves gets no hungrier, but it needs air and can bleed and die.
+  - It keeps its radio, its languages, the screen you made with its moods, programs, readings, lines on the radio and the service record. Limb kits go on cybernetic arms or legs.
+  - [Machine Systems](WGMachineSystems) says who has what.
 
   ## Repairing
   <Box HorizontalAlignment="Stretch">
@@ -62,28 +87,11 @@
     [color=red]NEVER ELECTROCUTE AN IPC with a defibrillator or in any other way while it is dead, as this will cause the battery to discharge energy rays outward![/color]
   </Box>
 
-  ## Screen, Readings and Radio
+  ## Screen
 
 <!-- WOLFGATE(RaceIpc): what only an IPC can do -->  - [color=yellow]Change Screen:[/color] put another face on your screen from a wheel, once every 3 seconds. Your head needs a screen. While you reboot, run low on charge or shut down, the screen shows that by itself, and you can't turn it off. A dark screen gets lighter for it. A helmet hides it.
-  - [color=yellow]Give a Reading:[/color] stand still for 3 seconds and read one gauge out loud: the air or the radiation where you stand, your charge or your worst fault. The line is marked in chat as a machine reading, and nobody can type one. You can give one every 15 seconds.
-  - [color=yellow]Offer a line:[/color] right-click someone within 2 tiles and pick one of your radio channels. If they accept, what they say aloud goes out on it for a minute, marked as coming through you, and you play the replies. Both of you have to stand still. It costs 5% of a medium cell. Then both of you wait 2 minutes: you before your next line, and they before anyone's. Whispers don't go out, and neither do words that would set off a headset.
+  - [color=yellow]Your own screen:[/color] open the Screen tab in the character creator and tick Make My Own Screen. Draw its shape, pick what it is made of and give each mood a face. Change Screen then has moods too, and a laugh, a cry, a scream or a growl shows for a few seconds by itself. It needs one of the seven monitor heads, or a custom body with a part marked as Screen. A helmet that closes over your face hides it.
 
-  ## Service
+  ## Shared Machine Systems
 
-  Your chassis lists its last ten repairs this shift. Anyone who examines you up close can read the list, unless your face is hidden.
-
-  Someone else can give you a [color=yellow]full service[/color]. They open your chest, right-click you with a multitool in hand and need 5 cable and a welder with some fuel on them. You both stand still for 90 seconds. It leaves a tag with their name, and for 45 minutes overclocking heats you a quarter less. A heavy hit to the torso knocks the tag off.
-
-  ## Chassis Makers
-
-  The chassis you pick in the character creator is only a look. An exosuit fabricator prints limb kits from the seven makers. Use one in your hand and stand still for two minutes to fit it to your own arms or legs. You get the maker's look, and one habit with a price:
-
-  - [color=yellow]Bishop arms:[/color] lights in the wrists. They use half as much charge again while they're on.
-  - [color=yellow]Hephaestus arms:[/color] crates and lockers don't slow you when you drag them. Hand tools take a quarter longer.
-  - [color=yellow]Ward-Takahashi arms:[/color] an arm or a hand that comes off goes back on firmly, as long as the rest of the pair is on you. Putting it on takes twice as long.
-  - [color=yellow]Zeng-Hu arms:[/color] your hands feel a pulse, and wounds under clothes. They don't feel pain or anything else only the patient knows about. They come off more easily.
-  - [color=yellow]Morpheus legs:[/color] you use a fifth less charge. The cell in you takes twice as long to fill, from an APC, a recharging station or anything else. You can still swap it for a full one.
-  - [color=yellow]Shellguard legs:[/color] rushing air and crashes don't throw you. Your steps are loud.
-  - [color=yellow]Xion legs:[/color] your feet can grip a hull without magboots. You walk slowly while they do.
-
-  Only one maker's habit works at a time, and it needs both limbs of the pair, with their hands or feet. The kit doesn't go on limbs with other hardware in them. To lose a habit, fit another kit or a plain printed limb.
+  You can give a reading, offer someone a line on your radio, keep a service record and fit limb kits from the seven chassis makers. Synths and Protogens can too, so all of it is on one page: [Machine Systems](WGMachineSystems).

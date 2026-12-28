@@ -1,0 +1,38 @@
+- type: mobFamily
+  id: WGNpcUnits
+  desc: Units placed from the NPC Units window. Soldiers who draw, holster and reload the guns they are given.
+  priority: 200
+  motives: [ WGMotiveGuard ]
+  whitelist:
+    components:
+    - WGNpcUnit
+  always: true
+  traits:
+  - Humanoid
+  - Intelligent
+  - MeleeTrained
+  - Soldier
+  - SoldierMorale
+  - SoldierBarks
+  - Radio
+  - LootBodies
+  - LootArea
+  - Patrols
+  - WGNpcUnitBody
+
+# Carries its weapons as the crews do: in slots it draws from and holsters to, the longarm first.
+- type: mobTrait
+  id: WGNpcUnitBody
+  layer: Ability
+  components:
+  - type: MobInventory
+    markerSlots: []
+    drawSlots: [ back, suitstorage, belt, pocket1, pocket2 ]
+    prefersGuns: true
+    supplies:
+    - id: Gauze1
+    - id: Brutepack1
+  - type: MobItemUse
+    treatsCalm: true
+  - type: MobGrenade
+    needsWeapon: true

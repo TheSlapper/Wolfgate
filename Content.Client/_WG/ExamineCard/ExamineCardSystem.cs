@@ -4,6 +4,7 @@ using Content.Client.Examine;
 using Content.Shared._WG.CCVar;
 using Content.Shared._WG.ExamineCard;
 using Robust.Shared.Configuration;
+using Content.Shared._WG.MarkupTags;
 using Content.Shared._WG.Wolfmed.Examine;
 using Content.Shared.Humanoid;
 using Robust.Client.GameObjects;
@@ -62,7 +63,7 @@ public sealed partial class ExamineCardSystem : SharedExamineCardSystem
     {
         base.Initialize();
 
-        Subs.CVar(_cfg, WolfgateCVars.NsfwEnabled, OnAdultContentChanged);
+        Subs.CVar(_cfg, WolfgateCVars.IntimacyNsfwEnabled, OnAdultContentChanged);
         Subs.CVar(_cfg, WolfgateCVars.AnatomyEnabled, OnAdultContentChanged);
         SubscribeNetworkEvent<ExamineCardEvent>(OnCard);
         SubscribeLocalEvent<HumanoidAppearanceComponent, ClientExaminedEvent>(OnClientExamined);
@@ -301,7 +302,7 @@ public sealed partial class ExamineCardSystem : SharedExamineCardSystem
             return;
 
         var label = new RichTextLabel { MaxWidth = 380 };
-        label.SetMessage(text);
+        label.SetMessage(text.DropStrayClosings());
         column.AddChild(new ScrollContainer
         {
             MaxHeight = 260,

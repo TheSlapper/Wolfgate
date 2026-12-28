@@ -7,8 +7,10 @@ using Content.Server.Nutrition.Components;
 using Content.Server.Power.EntitySystems;
 using Content.Shared._WG.RaceSynth.Workshop;
 using Content.Shared._WG.Synthetics;
+using Content.Shared.Chemistry.Components;
 using Content.Shared.Database;
 using Content.Shared.DoAfter;
+using Content.Shared.FixedPoint;
 using Content.Shared.Kitchen.Components;
 using Content.Shared.Materials;
 using Content.Shared.Research.Prototypes;
@@ -215,7 +217,7 @@ public sealed partial class WGConverterSystem
         if (!HasMaterials(converter, recipe))
             return "wg-converter-refuse-material";
 
-        if (!_cells.TryGetBattery(body, out var battery) || battery.Value.Comp.CurrentCharge <= converter.Comp.PrintCharge)
+        if (!_chassis.TryGetCell(body, out var battery) || battery.Value.Comp.CurrentCharge <= converter.Comp.PrintCharge)
             return "wg-converter-refuse-charge";
 
         cell = battery.Value.Owner;
@@ -309,6 +311,9 @@ public sealed partial class WGConverterSystem
         // A printed limb is metal to a Synth's stomach: eaten, it would come back as charge.
         RemComp<FoodComponent>(item);
         RemComp<ExtractableComponent>(item);
+        // What it comes filled with can be used and not poured out: a fire extinguisher sprays. An empty mug stays a mug.
+        if (_solutions.TryGetDrainableSolution(item, out _, out var filled) && filled.Volume > FixedPoint2.Zero)
+            RemComp<DrainableSolutionComponent>(item);
     }
 
     /// <summary>

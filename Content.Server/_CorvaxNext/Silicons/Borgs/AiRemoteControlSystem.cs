@@ -13,6 +13,7 @@ using Content.Shared._CorvaxNext.Silicons.Borgs;
 using Content.Shared._CorvaxNext.Silicons.Borgs.Components;
 using Content.Shared.Actions;
 using Content.Shared.Mind;
+using Content.Shared.Shuttles.Components; // WOLFGATE(Cyborgs)
 using Content.Shared.Silicons.Laws.Components;
 using Content.Shared.Silicons.StationAi;
 using Content.Shared.StationAi;
@@ -35,6 +36,7 @@ public sealed partial class AiRemoteControlSystem : SharedAiRemoteControlSystem
 
     [Dependency] private SharedMapSystem _map = default!;
     [Dependency] private WGAiRemoteLinkSystem _aiLink = default!; // WOLFGATE(Cyborgs)
+    [Dependency] private WGAiShellDeathSystem _wgShellDeath = default!; // WOLFGATE(Cyborgs)
 
     public override void Initialize()
     {
@@ -103,8 +105,17 @@ public sealed partial class AiRemoteControlSystem : SharedAiRemoteControlSystem
         if (_mind.TryGetMind(entity, out _, out _))
             return;
 
+        // WOLFGATE(CoreUpload): the cyborg of someone who is in an AI core is theirs, and they go back to it their own way
+        if (HasComp<Content.Server._WG.CoreUpload.WGEmptyBodyComponent>(entity))
+            return;
+
         if (!TryComp<StationAiHeldComponent>(ai, out var stationAiHeldComp))
             return;
+
+        // WOLFGATE(Cyborgs) START: a core that is loose or without power works nothing
+        if (_stationAiSystem.WGLooksFromCore(ai))
+            return;
+        // WOLFGATE END
 
         if (!TryComp<AiRemoteControllerComponent>(entity, out var aiRemoteComp))
             return;
@@ -115,6 +126,9 @@ public sealed partial class AiRemoteControlSystem : SharedAiRemoteControlSystem
         if (!_aiLink.CanReach(ai, entity))
             return;
         // WOLFGATE END
+
+        if (_wgShellDeath.RefusesDead(ai, entity)) // WOLFGATE(Cyborgs): moving in a dead cyborg makes a ghost of the AI
+            return;
 
         if (TryComp(entity, out IntrinsicRadioTransmitterComponent? transmitter))
         {
@@ -136,6 +150,8 @@ public sealed partial class AiRemoteControlSystem : SharedAiRemoteControlSystem
         if (aiRemoteComp.BackToAiActionEntity == null)
             _actions.AddAction(entity, ref aiRemoteComp.BackToAiActionEntity, aiRemoteComp.BackToAiAction);
         // WOLFGATE END
+
+        _userInterface.CloseUserUis<ShuttleConsoleUiKey>(ai); // WOLFGATE(Cyborgs): the AI lets go of the helm, or its core goes on flying the ship
 
         // WOLFGATE(Cyborgs) START: named first, so what hears the player arrive in the cyborg can tell that an AI drives it
         // _mind.ControlMob(ai, entity);

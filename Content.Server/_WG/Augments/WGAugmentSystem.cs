@@ -149,7 +149,7 @@ public sealed partial class WGAugmentSystem : EntitySystem
     }
 
     /// <summary>The limb a body has at a place. A lost limb of a custom body leaves its place empty.</summary>
-    private (EntityUid Id, BodyPartComponent Component)? FindLimb(Entity<BodyComponent> body, WGAugmentPlace place)
+    public (EntityUid Id, BodyPartComponent Component)? FindLimb(Entity<BodyComponent> body, WGAugmentPlace place)
     {
         if (WGAugmentLayout.Limb(place.Slot) is not { } limb)
             return null;

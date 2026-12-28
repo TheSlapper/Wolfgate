@@ -6,6 +6,7 @@ using Content.Server._NF.CryoSleep;
 using Content.Server._NF.Shipyard.Systems;
 using Content.Server._WG.AiCores;
 using Content.Server._WG.Companies;
+using Content.Server._WG.CoreUpload;
 using Content.Server._WG.Cyborgs;
 using Content.Server._WG.Shipyard;
 using Content.Server.Chat.Managers;
@@ -29,12 +30,13 @@ using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Network;
 using Robust.Shared.Player;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.Server._WG.ShipAi;
 
-/// <summary>What a station pays an AI for its ship.</summary>
-public sealed record WGAiSaleOffer(EntityUid Ship, EntityUid Card, EntityUid Console, string ShipName, string StationName, int Price);
+/// <summary>What a station pays an AI for its ship, which of its shipyards buys it and under which console's listing.</summary>
+public sealed record WGAiSaleOffer(EntityUid Ship, EntityUid Card, EntityUid Shipyard, EntProtoId Listing, string ShipName, string StationName, int Price);
 
 /// <summary>
 /// Lets the AI of the player who bought a ship sell it from the helm, docked at a station with a shipyard, or from the
@@ -59,6 +61,7 @@ public sealed partial class WGAiSellUpSystem : EntitySystem
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private StationSystem _station = default!;
     [Dependency] private WGBorgRadioKeysServerSystem _radioKeys = default!;
+    [Dependency] private WGCoreUploadSystem _uploads = default!;
 
     /// <summary>How long a player waits between two quotes, and between two attempts to sell. Each appraises the whole ship.</summary>
     private static readonly TimeSpan AnswerInterval = TimeSpan.FromSeconds(2);
@@ -283,13 +286,13 @@ public sealed partial class WGAiSellUpSystem : EntitySystem
         if (!CanBePaid(ai, out refusal))
             return false;
 
-        if (!_shipyard.TryGetAiSaleConsole(ai, card, ship, out var console, out var station, out var price, out var blocked))
+        if (!_shipyard.TryGetAiSaleShipyard(ai, card, ship, out var shipyard, out var listing, out var station, out var price, out var blocked))
         {
             refusal = blocked ?? Loc.GetString("wg-ship-ai-sell-no-shipyard");
             return false;
         }
 
-        offer = new WGAiSaleOffer(ship, card, console, ShipName(ai), Name(station), price);
+        offer = new WGAiSaleOffer(ship, card, shipyard, listing, ShipName(ai), Name(station), price);
         return true;
     }
 
@@ -310,13 +313,13 @@ public sealed partial class WGAiSellUpSystem : EntitySystem
             return false;
 
         var session = actor.PlayerSession;
-        if (!_shipyard.TryAiSell(ai, offer.Card, offer.Console, out var paid, out refusal))
+        if (!_shipyard.TryAiSell(ai, offer.Card, offer.Shipyard, offer.Listing, out var paid, out refusal))
         {
             refusal ??= Loc.GetString("wg-ship-ai-sell-refused");
             return false;
         }
 
-        Finish(session, ai, offer.Console, offer.ShipName, offer.StationName, paid);
+        Finish(session, ai, offer.Shipyard, offer.ShipName, offer.StationName, paid);
         return true;
     }
 
@@ -339,7 +342,8 @@ public sealed partial class WGAiSellUpSystem : EntitySystem
     /// <summary>Makes an AI's player a ghost, as leaving by cryo would, with its shorter wait to respawn. Returns the ghost.</summary>
     private EntityUid? LeaveRound(EntityUid ai, EntityUid console)
     {
-        if (!_mind.TryGetMind(ai, out var mindId, out var mind))
+        // Someone who moved into the core has a body to go back to, and their round goes on.
+        if (_uploads.TryComeHome(ai, "wg-core-home-sold") || !_mind.TryGetMind(ai, out var mindId, out var mind))
             return null;
 
         RaiseLocalEvent(ai, new CryosleepBeforeMindRemovedEvent(console, mind.UserId));
@@ -367,6 +371,9 @@ public sealed partial class WGAiSellUpSystem : EntitySystem
             else
             {
                 // At once: its core stands in the sold hull for some ticks yet, and an AI that went back in would go with it.
+                // Someone who moved into it and is out in a cyborg goes to their own living body instead.
+                if (brain != _shipyard.SellingAi)
+                    _uploads.TryComeHome(brain, "wg-core-home-sold");
                 _coreLoss.LetGo(brain);
                 if (HasComp<WGShipAiBrainComponent>(brain) || brain == _shipyard.SellingAi)
                     used.Add((core, brain));

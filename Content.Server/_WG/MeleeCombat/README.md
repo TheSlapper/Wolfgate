@@ -34,7 +34,9 @@ Keys are in the human context (options, "Melee combat"), in combat mode only:
   thresholds for their wounds: Slash for arteries and tendons, Stab for deep bleeds, Strike for concussions and
   dislocations. Slash hits a little harder, and Sunder (`heavyOnly: true`) leaves light swings untouched while making
   heavy blows weak against flesh but strong against armour and guards, and undeflectable. A mode with `minItemSize`
-  (Sunder) is left out of a weapon's auto modes when it's smaller and not wieldable.
+  (Sunder) is left out of a weapon's auto modes when it's smaller and not wieldable. One with `bareHanded` (an Oni's
+  schools, `RaceOni`) takes two empty hands and winds up on the heavy key, where bare hands otherwise shove.
+  `WGMeleeLandedEvent` tells a body that a blow got past its defences.
 - A light blow that lands, on a body or anything else, costs nothing and leaves the chain alone (`Land` sets
   `LightLanded`). One that misses, or that an evasion, guard or parry stops, costs `LightStaminaCost` plus
   `LightDamageStamina` per point of its damage, so heavier weapons tire their swinger, and the guard they hit, more.
@@ -248,7 +250,10 @@ scratch for SS14. No code was ported.
   - a hand shield is raised by the melee guard and covers its front; lowered, it soaks nothing
   - was blocking.IsBlocking
   - a shield held up in its holder's guard takes its raised modifier
-- [`Content.Shared/Damage/Systems/StaminaSystem.cs`](../../../Content.Shared/Damage/Systems/StaminaSystem.cs): a shove into a raised guard only winds its target, so it can't floor a guarding fighter
+- [`Content.Shared/Damage/Systems/StaminaSystem.cs`](../../../Content.Shared/Damage/Systems/StaminaSystem.cs)
+  - a shove into a raised guard only winds its target, so it can't floor a guarding fighter
+  - every change of stamina comes through here, and a tired fighter slows on the next tick
+- [`Content.Shared/Damage/Systems/StaminaSystem.Modifier.cs`](../../../Content.Shared/Damage/Systems/StaminaSystem.Modifier.cs): how tired a fighter is goes by the threshold too
 - [`Content.Shared/Weapons/Melee/MeleeWeaponComponent.cs`](../../../Content.Shared/Weapons/Melee/MeleeWeaponComponent.cs): a heavy lands whole; on a wound host the part's share is all the damage, and HeavyDamageMultiplier sets the bonus
 - [`Content.Shared/Weapons/Melee/SharedMeleeWeaponSystem.cs`](../../../Content.Shared/Weapons/Melee/SharedMeleeWeaponSystem.cs)
   - guard, parry and windups decide each swing

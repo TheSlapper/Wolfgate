@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Linq;
+using Content.Shared._WG.Biotype;
 using Content.Shared.Humanoid.Prototypes;
+using Content.Shared.Preferences;
 using Robust.Shared.Prototypes;
 
 namespace Content.Shared._WG.RaceProtogen.Visor;
@@ -11,8 +13,9 @@ namespace Content.Shared._WG.RaceProtogen.Visor;
 /// what <see cref="Write"/> wrote.
 /// </summary>
 /// <remarks>
-/// <c>1|outline and shape|screen|mood:screen;part;part;part;part|...</c>, with commas between the values. The order of the
-/// values is what saved characters have, so new ones go to the end of their group.
+/// <c>1|outline and shape|screen|mood:screen;part;part;part;part;motion|...</c>, with commas between the values. The order of
+/// the values is what saved characters have, so new ones go to the end of their group, where an older build doesn't look.
+/// Those are left out while they say nothing new, and a line saved without them stays as it is.
 /// </remarks>
 public static class WGVisorCode
 {
@@ -26,18 +29,35 @@ public static class WGVisorCode
     /// <summary>Marks the entry in a profile's stored markings. It has no '@', so a build without it skips the entry.</summary>
     private const string StoredPrefix = "wg-visor:";
 
-    /// <summary>Whether the body of a species has a visor to shape.</summary>
-    public static bool HasVisor(ProtoId<SpeciesPrototype> species, IPrototypeManager prototypes, IComponentFactory factory)
+    /// <summary>
+    /// The visor of a species' body, or null for one without. An IPC, a Synth and a Protogen have it with either biotype, any other
+    /// species with a synthetic body only.
+    /// </summary>
+    /// <param name="biotype">The character's, Default being the species' own.</param>
+    public static WGProtogenVisorComponent? VisorOf(
+        ProtoId<SpeciesPrototype> species,
+        IPrototypeManager prototypes,
+        IComponentFactory factory,
+        WGBiotype biotype = WGBiotype.Default)
     {
-        return prototypes.TryIndex(species, out var proto)
-            && prototypes.TryIndex(proto.Prototype, out var body)
-            && body.HasComp<WGProtogenVisorComponent>(factory);
+        return WGBiotypeExtras.TryGet<WGProtogenVisorComponent>(species, biotype, prototypes, factory, out var visor) ? visor : null;
     }
 
-    /// <summary>The visor a character of this species can have: what was given, made safe, or empty.</summary>
-    public static string Validate(string? code, ProtoId<SpeciesPrototype> species, IPrototypeManager prototypes, IComponentFactory factory)
+    /// <summary>The visor of a character's body, or null for one without.</summary>
+    public static WGProtogenVisorComponent? VisorOf(HumanoidCharacterProfile profile, IPrototypeManager prototypes, IComponentFactory factory)
     {
-        return string.IsNullOrEmpty(code) || !HasVisor(species, prototypes, factory) ? string.Empty : Clean(code, prototypes);
+        return VisorOf(profile.Species, prototypes, factory, profile.Biotype);
+    }
+
+    /// <summary>The visor a character of this species and biotype can have: what was given, made safe, or empty.</summary>
+    public static string Validate(
+        string? code,
+        ProtoId<SpeciesPrototype> species,
+        IPrototypeManager prototypes,
+        IComponentFactory factory,
+        WGBiotype biotype = WGBiotype.Default)
+    {
+        return string.IsNullOrEmpty(code) || VisorOf(species, prototypes, factory, biotype) == null ? string.Empty : Clean(code, prototypes);
     }
 
     /// <summary>What a line says, written anew. Empty when it says nothing.</summary>
@@ -61,6 +81,11 @@ public static class WGVisorCode
 
     public static string Write(WGVisorDesign design, IPrototypeManager prototypes)
     {
+        // A line from before there were materials has none of these.
+        var added = design.Material == WGVisorMaterial.Glass && design.Speed == WGVisorDesign.SpeedRange.Default
+                    && design.Strength == WGVisorDesign.StrengthRange.Default
+            ? string.Empty
+            : $",{Number((int) design.Material)},{Number(design.Speed)},{Number(design.Strength)}";
         var groups = new List<string>
         {
             Version,
@@ -74,7 +99,7 @@ public static class WGVisorCode
                 Hex(design.Screen), Hex(design.Face), Hex(design.RimColor), Number(design.Rim), Flag(design.MoodColors),
                 Number(design.Shine), Number(design.Scanlines), Number(design.Pixel), Flag(design.Blink), Number((int) design.Idle),
                 Flag(design.Glow),
-            }),
+            }) + added,
         };
 
         // Always in one order, so the same visor is the same line.
@@ -100,6 +125,9 @@ public static class WGVisorCode
                 Number(part.Turn), part.Color is { } color ? Hex(color) : None, Flag(part.Glow),
             }));
         }
+
+        if (face.Motion is { } motion)
+            values.Add(string.Join(',', new[] { Number((int) motion.Idle), Number(motion.Speed), Number(motion.Strength) }));
 
         return $"{Short(mood.ID, MoodPrefix)}:{string.Join(';', values)}";
     }
@@ -139,6 +167,9 @@ public static class WGVisorCode
             Blink = Flag(screen, 8, fallback.Blink),
             Idle = (WGVisorIdle) Number(screen, 9, WGVisorDesign.IdleRange),
             Glow = Flag(screen, 10, fallback.Glow),
+            Material = (WGVisorMaterial) Number(screen, 11, WGVisorDesign.MaterialRange),
+            Speed = Number(screen, 12, WGVisorDesign.SpeedRange),
+            Strength = Number(screen, 13, WGVisorDesign.StrengthRange),
         };
 
         for (var i = 3; i < groups.Length; i++)
@@ -176,6 +207,15 @@ public static class WGVisorCode
                 Color = Hex(part, 9),
                 Glow = Flag(part, 10, true),
             });
+        }
+
+        if (values.Length > WGVisorFace.PartCount + 1)
+        {
+            var motion = values[WGVisorFace.PartCount + 1].Split(',');
+            face.Motion = new WGVisorMotion(
+                (WGVisorIdle) Number(motion, 0, WGVisorDesign.IdleRange),
+                Number(motion, 1, WGVisorDesign.SpeedRange),
+                Number(motion, 2, WGVisorDesign.StrengthRange));
         }
 
         return face;

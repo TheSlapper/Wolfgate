@@ -5,6 +5,7 @@ using Content.Client.UserInterface.Systems.Guidebook;
 using Content.Client._WG.AHelpTickets;
 using Content.Client._WG.ChatInput;
 using Content.Client._WG.Mentors;
+using Content.Client._WG.ShipAccess;
 using Content.Client._WG.ShipAdmin;
 using Content.Client._WG.UserInterface.Controls;
 using Content.Shared._WG.MentorHelp;
@@ -195,7 +196,7 @@ public sealed partial class MentorHelpWindow : DefaultWindow
     // The right: the selected question and what can be done with it.
     private readonly BoxContainer _sideColumn = SideBox();
     private readonly ScrollContainer _side;
-    private readonly Label _headerTitle = Line();
+    private readonly WGWrappedLabel _headerTitle = new() { HorizontalExpand = true, MouseFilter = MouseFilterMode.Stop };
     private readonly Label _headerName = Line();
     private readonly Label _headerTags = Line(sub: true);
     private readonly GridContainer _actionGrid = Grid(1);
@@ -726,8 +727,7 @@ public sealed partial class MentorHelpWindow : DefaultWindow
         {
             MentorTicketStatus.Waiting => Loc.GetString(_state.MentorsOnDuty == 0 ? "wg-mhelp-none-on-duty" : "wg-mhelp-waiting"),
             MentorTicketStatus.Claimed => Loc.GetString("wg-mhelp-claimed"),
-            _ when own.CloseReason == MentorCloseReason.Resolved => Loc.GetString("wg-mhelp-resolved"),
-            _ => Loc.GetString("wg-mhelp-closed"),
+            _ => Loc.GetString(ClosedStatus(own)),
         }), Color.Gray);
 
         _ownChat.SetLines(own.Id, own.Lines);
@@ -1258,6 +1258,19 @@ public sealed partial class MentorHelpWindow : DefaultWindow
     private static string Asker(MentorHelpTicketView ticket)
     {
         return Loc.GetString(ticket.AskerInLobby ? "wg-mhelp-asker-lobby" : "wg-mhelp-asker", ("character", ticket.Asker));
+    }
+
+    /// <summary>Why the asker's question closed. A close they didn't make says so for as long as the question shows.</summary>
+    private static string ClosedStatus(MentorHelpPlayerTicket ticket)
+    {
+        return ticket.CloseReason switch
+        {
+            MentorCloseReason.Resolved => "wg-mhelp-resolved",
+            MentorCloseReason.Fallback => "wg-mhelp-closed-fallback",
+            MentorCloseReason.Escalated => "wg-mhelp-escalated-player",
+            MentorCloseReason.Idle => ticket.Answered ? "wg-mhelp-idle-closed-answered" : "wg-mhelp-idle-closed",
+            _ => "wg-mhelp-closed",
+        };
     }
 
     private static string StateName(MentorTicketStatus status, MentorCloseReason? reason)

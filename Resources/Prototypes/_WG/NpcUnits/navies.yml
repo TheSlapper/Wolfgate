@@ -1,0 +1,92 @@
+# Navy and mercenary units for the NPC Units window, in the outfits of their ship crews.
+- type: wgNpcUnit
+  id: WGNpcUnitTsfRifleman
+  name: wg-npc-units-tsf-rifleman
+  group: wg-npc-units-group-tsf
+  config:
+    faction: TSFMC
+    species: [ Human, Human, Human, Human, Reptilian, Dwarf, Vulpkanin, Tajaran ]
+    names: WGCrewProfileTsf
+    outfits: [ WGCrewTsfGuard ]
+    skill: Regular
+
+- type: wgNpcUnit
+  id: WGNpcUnitTsfOfficer
+  name: wg-npc-units-tsf-officer
+  group: wg-npc-units-group-tsf
+  config:
+    faction: TSFMC
+    species: [ Human, Human, Human, Human, Reptilian, Dwarf, Vulpkanin, Tajaran ]
+    names: WGCrewProfileTsf
+    outfits: [ WGCrewTsfOfficer ]
+    skill: Veteran
+
+- type: wgNpcUnit
+  id: WGNpcUnitPdvRifleman
+  name: wg-npc-units-pdv-rifleman
+  group: wg-npc-units-group-pdv
+  config:
+    faction: WGPdvNavy
+    species: [ Human, Human, Human, Human, Reptilian, Dwarf, Vulpkanin, Tajaran ]
+    names: WGCrewProfilePdv
+    outfits: [ WGCrewPdvGuard ]
+    skill: Regular
+
+- type: wgNpcUnit
+  id: WGNpcUnitPdvOfficer
+  name: wg-npc-units-pdv-officer
+  group: wg-npc-units-group-pdv
+  config:
+    faction: WGPdvNavy
+    species: [ Human, Human, Human, Human, Reptilian, Dwarf, Vulpkanin, Tajaran ]
+    names: WGCrewProfilePdv
+    outfits: [ WGCrewPdvOfficer ]
+    skill: Veteran
+
+- type: wgNpcUnit
+  id: WGNpcUnitUsspRifleman
+  name: wg-npc-units-ussp-rifleman
+  group: wg-npc-units-group-ussp
+  components:
+  - type: RussianAccent
+  config:
+    faction: USSP
+    species: [ Human, Human, Human, Dwarf, Reptilian ]
+    names: WGCrewProfileUssp
+    outfits: [ WGCrewUsspGuard ]
+    skill: Regular
+
+- type: wgNpcUnit
+  id: WGNpcUnitUsspOfficer
+  name: wg-npc-units-ussp-officer
+  group: wg-npc-units-group-ussp
+  components:
+  - type: RussianAccent
+  config:
+    faction: USSP
+    species: [ Human, Human, Human, Dwarf, Reptilian ]
+    names: WGCrewProfileUssp
+    outfits: [ WGCrewUsspOfficer ]
+    skill: Veteran
+
+- type: wgNpcUnit
+  id: WGNpcUnitMercenaryRifleman
+  name: wg-npc-units-mercenary-rifleman
+  group: wg-npc-units-group-mercenary
+  config:
+    faction: MercenariesExpeditionNF
+    species: [ Human, Human, Human, Human, Reptilian, Dwarf, Vulpkanin, Tajaran ]
+    names: WGCrewProfileMercenary
+    outfits: [ WGCrewMercGuard ]
+    skill: Regular
+
+- type: wgNpcUnit
+  id: WGNpcUnitMercenaryOfficer
+  name: wg-npc-units-mercenary-officer
+  group: wg-npc-units-group-mercenary
+  config:
+    faction: MercenariesExpeditionNF
+    species: [ Human, Human, Human, Human, Reptilian, Dwarf, Vulpkanin, Tajaran ]
+    names: WGCrewProfileMercenary
+    outfits: [ WGCrewMercOfficer ]
+    skill: Veteran

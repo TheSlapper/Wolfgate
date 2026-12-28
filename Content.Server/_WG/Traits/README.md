@@ -93,6 +93,7 @@ other open one with its control name (`WGClosedTraitWindow.NoticeName`), so two 
 - [`Content.IntegrationTests/Tests/_WG/Traits/TraitLayoutTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Traits/TraitLayoutTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Traits/TraitsTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Traits/TraitsTest.cs)
 - [`Content.IntegrationTests/Tests/_WG/Traits/TraitsUiTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Traits/TraitsUiTest.cs)
+- [`Content.IntegrationTests/Tests/_WG/Traits/TraitTextTest.cs`](../../../Content.IntegrationTests/Tests/_WG/Traits/TraitTextTest.cs)
 
 ### Prototypes
 
@@ -119,7 +120,7 @@ other open one with its control name (`WGClosedTraitWindow.NoticeName`), so two 
   - the notice goes with the editor
   - a saved trait that is retired, or that the character's conditions no longer allow, is dropped
   - says why a trait the saved character still had is gone
-- [`Content.Server/_Mono/Cloning/GeneticCloningSystem.cs`](../../_Mono/Cloning/GeneticCloningSystem.cs): a second damage buff joins the first, as at spawn
+- [`Content.Server/_Mono/Cloning/GeneticCloningSystem.cs`](../../_Mono/Cloning/GeneticCloningSystem.cs)
 - [`Content.Server/_Mono/Traits/Physical/PlateletFactoriesSystem.cs`](../../_Mono/Traits/Physical/PlateletFactoriesSystem.cs): each group's heal goes to the damage present; split over every type it truncated to 0.
 - [`Content.Server/Administration/Systems/AdminVerbSystem.cs`](../../Administration/Systems/AdminVerbSystem.cs)
   - the transfer takes it off the old body
@@ -148,10 +149,6 @@ other open one with its control name (`WGClosedTraitWindow.NoticeName`), so two 
   - removed; its slow-on-damage is skipped because every species already has one, so it was free points.
   - Feeble is removed.
   - every body already has SlowOnDamage, so adding it again did nothing
-  - its own key, since Dermal Armor is dermal and two modifiers under one key would not merge
-  - Hemophilia is removed; Hemophagia already regenerates and clots.
-  - 0.3 a second, not 3.5; it was an always-on heal and wound mend that outhealed a medic.
-  - 0.3 a second, not 3.5, and a quarter of it while down rather than double.
 - [`Resources/Prototypes/_NF/Recipes/Crafting/web_craft.yml`](../../../Resources/Prototypes/_NF/Recipes/Crafting/web_craft.yml): lets Bionic Spinneret characters craft web items
 - [`Resources/Prototypes/_Onyx/Entities/Objects/Specific/Medical/medical_patch.yml`](../../../Resources/Prototypes/_Onyx/Entities/Objects/Specific/Medical/medical_patch.yml): lets Bionic Spinneret characters craft web items
 - [`Resources/Prototypes/_Onyx/Traits/quirks.yml`](../../../Resources/Prototypes/_Onyx/Traits/quirks.yml): removed; it stacked with the pain inhibitor augment for too much pain resistance.

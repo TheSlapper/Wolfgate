@@ -198,6 +198,14 @@ namespace Content.Shared.Examine
                 length = MaxRaycastRange;
             }
 
+            // WOLFGATE(Performance) START: open windows are checked on several threads, and two must not update the tree at once
+            // A query writes pending moves to the tree first. After this there are none left, so the rest only reads.
+            lock (_occluder)
+            {
+                _occluder.UpdateTreePositions();
+            }
+            // WOLFGATE END
+
             var ray = new Ray(origin.Position, dir.Normalized());
             var rayResults = _occluder
                 .IntersectRayWithPredicate(origin.MapId, ray, length, state, predicate, false);
@@ -463,7 +471,8 @@ namespace Content.Shared.Examine
         /// <seealso cref="PushMessage"/>
         public void PushMarkup(string markup, int priority=0)
         {
-            PushMessage(FormattedMessage.FromMarkupOrThrow(markup), priority);
+            // WOLFGATE: text a player wrote, such as a paper label, may hold a stray bracket; it is shown as it is
+            PushMessage(FormattedMessage.FromMarkupPermissive(markup), priority);
         }
 
         /// <summary>
@@ -511,7 +520,7 @@ namespace Content.Shared.Examine
         /// <seealso cref="AddMessage"/>
         public void AddMarkup(string markup, int priority=0)
         {
-            AddMessage(FormattedMessage.FromMarkupOrThrow(markup), priority);
+            AddMessage(FormattedMessage.FromMarkupPermissive(markup), priority); // WOLFGATE: as in PushMarkup
         }
 
         /// <summary>

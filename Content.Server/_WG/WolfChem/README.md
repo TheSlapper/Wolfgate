@@ -14,6 +14,9 @@ above threshold, sobering up brings a short stamina and movement hangover. Regul
 and dependence. The Drinker trait starts dependent, with a hip flask of vodka or a neuroware equivalent.
 Normal alcohol is independent of adult features.
 
+From 2 units a drunk body can't walk straight. `WGDrunkWalkSystem` swings each step left and right, by up to 8 degrees when
+tipsy, 28 from 6 units and 50 from 12, at an unchanged speed. Alcohol tolerance lowers it as it does the double vision.
+
 A human clears 0.012 units of ethanol a second, so each unit keeps a body drunk for about 83 seconds: 8 minutes
 for a 50u bottle of beer and 17 for a 30u glass of vodka. Above 18 units it clears 0.032, which keeps spaced drinks from
 piling up. Vomiting starts at 26 units and poisoning at 30. Neuroware drinks fade at the same 0.012.
@@ -234,6 +237,7 @@ client partial of `WolfmedSyntheticHudOverlaySystem`. Sticks are in `Resources/P
 - [`Content.Shared/_WG/WolfChem/Narcotics/WGDependenceComponent.cs`](../../../Content.Shared/_WG/WolfChem/Narcotics/WGDependenceComponent.cs)
 - [`Content.Shared/_WG/WolfChem/Narcotics/WGDose.cs`](../../../Content.Shared/_WG/WolfChem/Narcotics/WGDose.cs)
 - [`Content.Shared/_WG/WolfChem/Narcotics/WGDrugProfilePrototype.cs`](../../../Content.Shared/_WG/WolfChem/Narcotics/WGDrugProfilePrototype.cs)
+- [`Content.Shared/_WG/WolfChem/Narcotics/WGDrunkWalkSystem.cs`](../../../Content.Shared/_WG/WolfChem/Narcotics/WGDrunkWalkSystem.cs)
 - [`Content.Shared/_WG/WolfChem/Narcotics/WGExoticSenseComponent.cs`](../../../Content.Shared/_WG/WolfChem/Narcotics/WGExoticSenseComponent.cs)
 - [`Content.Shared/_WG/WolfChem/Narcotics/WGIntoxicationComponent.cs`](../../../Content.Shared/_WG/WolfChem/Narcotics/WGIntoxicationComponent.cs)
 - [`Content.Shared/_WG/WolfChem/Narcotics/WGNarcoticHeatMath.cs`](../../../Content.Shared/_WG/WolfChem/Narcotics/WGNarcoticHeatMath.cs)
@@ -419,6 +423,9 @@ client partial of `WolfmedSyntheticHudOverlaySystem`. Sticks are in `Resources/P
   - grades of Reagents
   - grades of BufferReagents
 - [`Content.Shared/MedicalScanner/HealthAnalyzerScannedUserMessage.cs`](../../../Content.Shared/MedicalScanner/HealthAnalyzerScannedUserMessage.cs): drug levels, held effects and dependence
+- [`Content.Shared/Movement/Systems/SharedMoverController.cs`](../../../Content.Shared/Movement/Systems/SharedMoverController.cs)
+  - the drunk stumble
+  - the drunk can't walk straight
 - [`Content.Shared/Temperature/Components/ThermoregulatorComponent.cs`](../../../Content.Shared/Temperature/Components/ThermoregulatorComponent.cs): parts change it, and the client predicts the temperature
 - [`Resources/Locale/en-US/_Mono/reagents/narcotics.ftl`](../../../Resources/Locale/en-US/_Mono/reagents/narcotics.ftl): the crystal takes 25u since Monolith's fent buff, and leftover fent explodes
 - [`Resources/Prototypes/_EinsteinEngines/Entities/Mobs/Player/silicon_base.yml`](../../../Resources/Prototypes/_EinsteinEngines/Entities/Mobs/Player/silicon_base.yml): neuroware twins apply these to a synthetic's own body

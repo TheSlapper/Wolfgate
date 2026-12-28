@@ -5,6 +5,7 @@ using Content.Client._WG.CustomMarkings.UI;
 using Content.Client._WG.FontAwesome;
 using Content.Client._WG.Stylesheets;
 using Content.Client._WG.UserInterface.Controls;
+using Content.Client.Stylesheets;
 using Content.Shared._WG.CustomMarkings;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
@@ -151,7 +152,7 @@ public sealed partial class CharacterStudioWindow
         // What the cursor does on the canvas, and what of a marking it does it to.
         var modeGroup = new ButtonGroup();
         var modes = Row();
-        modes.SeparationOverride = 2;
+        modes.SeparationOverride = 0;
         foreach (var mode in Enum.GetValues<StudioMode>())
         {
             var button = new Button
@@ -161,6 +162,9 @@ public sealed partial class CharacterStudioWindow
                 Group = modeGroup,
                 StyleClasses = { StyleWolfgate.StyleClassCreatorToggle },
             };
+            // Joined and small, because otherwise they are wider than the canvas on a small screen.
+            button.AddStyleClass(StyleBase.ButtonOpenBoth);
+            button.Label.AddStyleClass(StyleNano.StyleClassLabelSmall);
             button.OnPressed += _ => SetMode(mode);
             _modeButtons[mode] = button;
             modes.AddChild(button);

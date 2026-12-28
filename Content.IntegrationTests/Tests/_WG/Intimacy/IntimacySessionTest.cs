@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Numerics;
+using Content.Client._WG.UserInterface.Controls;
 using Content.Client.UserInterface.Systems.Chat;
 using Content.IntegrationTests.Tests._WG.CombatConsole;
 using Content.IntegrationTests.Tests._WG.Genitals;
@@ -82,7 +83,16 @@ public sealed class IntimacySessionTest : IntimacySceneTest
     public Task RoundBlock() => Run(new SceneSetup(), async () =>
     {
         await Pair.RunTicksSync(3);
-        await Pair.Client.WaitAssertion(() => WGButtonTestInput.Click(Find<Button>("BlockRound")));
+        await Pair.Client.WaitAssertion(() => WGButtonTestInput.Click(Find<WGWarnButton>("BlockRound")));
+        await Pair.RunTicksSync(5);
+        await Pair.Client.WaitAssertion(() =>
+        {
+            Assert.That(Panel.IsOpen, "One press only asks.");
+            var block = Find<WGWarnButton>("BlockRound");
+            Assert.That(block.IsArmed, "It waits for the second press.");
+            block.CooldownTime = TimeSpan.Zero; // Test frames run faster than real time.
+            WGButtonTestInput.Click(block);
+        });
         await WaitFor(() => !Panel.IsOpen, "round block");
         await Pair.RunTicksSync(Second * 16);
         await Pair.Server.WaitAssertion(() => Assert.That(InviteVerb(), Is.Null));

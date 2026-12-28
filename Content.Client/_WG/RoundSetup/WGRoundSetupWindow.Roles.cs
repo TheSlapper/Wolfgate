@@ -1,5 +1,6 @@
 using System.Linq;
 using Content.Client.Players.PlayTimeTracking;
+using Content.Shared._NF.Shipyard.Prototypes;
 using Content.Shared.Preferences;
 using Content.Shared.Roles;
 using Content.Shared._WG.RoundSetup;
@@ -94,11 +95,51 @@ public sealed partial class WGRoundSetupWindow
             _body.AddChild(Description("ai-limits"));
     }
 
+    /// <summary>Shows a company member's rank as their job, with the ship's AI as the only other choice where there is one.</summary>
+    private void BuildRankJob(WGRoundSetupState state, WGRoundSetupLobby lobby, WGRoundSetupMember member)
+    {
+        var isAi = member.Job == WGShipAiRules.Job;
+        var isHost = lobby.Host == member.UserId;
+        var opening = lobby.Roles.FirstOrDefault(role => role.Job == WGShipAiRules.Job && (role.CanSelect || role.Id == member.RoleId));
+        _body.AddChild(Heading("personal-job"));
+        if (!isAi)
+            _body.AddChild(Row(WGRoundSetupCrewRow.JobIcon(member.Job, member.RankId), PlainDescription(Text("company-rank-locked", ("rank", member.Title), ("job", JobName(member.Job))))));
+        if (isAi || (isHost ? CanLeadAsAi(state, lobby) : opening != null))
+        {
+            var picker = new WGRoundSetupOptionButton
+            {
+                Name = "RoundSetupPersonalJob",
+                HorizontalExpand = true,
+                Disabled = member.Ready,
+                ToolTip = Text(member.Ready ? "unready-edit" : "personal-job-help"),
+            };
+            picker.AddItem(state.CompanyRank ?? member.Title, 0);
+            picker.AddItem(JobName(WGShipAiRules.Job), 1);
+            picker.SelectId(isAi ? 1 : 0);
+            picker.OnItemSelected += args =>
+            {
+                picker.SelectId(args.Id);
+                var toAi = args.Id == 1;
+                SendRequest(toAi && !isHost
+                    ? new WGRoundSetupRequest(WGRoundSetupAction.SelectRole) { LobbyId = lobby.Id, RoleId = opening?.Id }
+                    : new WGRoundSetupRequest(WGRoundSetupAction.SelectJob) { LobbyId = lobby.Id, Job = toAi ? WGShipAiRules.Job : null });
+            };
+            _body.AddChild(picker);
+        }
+        if (isAi)
+            _body.AddChild(Description("ai-limits"));
+    }
+
+    /// <summary>Whether the leader may be the ship's AI. A hangar ship is fixed, so it has to have a core.</summary>
+    private bool CanLeadAsAi(WGRoundSetupState state, WGRoundSetupLobby lobby) =>
+        state.Jobs.Any(job => job.Id == WGShipAiRules.Job) &&
+        (!lobby.Hangar || lobby.Vessel != null && _prototypes.TryIndex<VesselPrototype>(lobby.Vessel, out var vessel) && WGShipAiRules.HasCore(vessel));
+
     private string JobChoice(WGRoundSetupJob job) => string.IsNullOrEmpty(job.StationName)
         ? JobName(job.Id) : Text("job-station", ("job", JobName(job.Id)), ("station", job.StationName));
 
     /// <summary>Shows advertised slots and remembers the visitor's requested role.</summary>
-    private bool BuildBrowseRoles(BoxContainer content, WGRoundSetupLobby lobby, bool available)
+    private bool BuildBrowseRoles(BoxContainer content, WGRoundSetupLobby lobby, bool available, string noRoles)
     {
         content.AddChild(Heading("roles"));
         foreach (var role in lobby.Roles)
@@ -106,7 +147,7 @@ public sealed partial class WGRoundSetupWindow
         var choices = lobby.Roles.Where(role => role.CanSelect).ToArray();
         if (choices.Length == 0)
         {
-            content.AddChild(Description("no-roles"));
+            content.AddChild(Description(noRoles));
             _browsedRoles.Remove(lobby.Id);
             return false;
         }

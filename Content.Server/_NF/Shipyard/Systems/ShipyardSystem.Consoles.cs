@@ -101,6 +101,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
 
     private static readonly ProtoId<TagPrototype> CrewedShuttleTag = "CrewedShuttle";
     private static readonly Regex DeedRegex = new(@"\s*\([^()]*\)");
+    private static readonly Regex LongSerialRegex = new(@"^[A-Z0-9]+(-[A-Z0-9]+)+-[0-9]{3}$"); // WOLFGATE(Shipyard): a design code of several parts and three digits
     private const string CreditPrototype = "Credit"; // Mono
 
     public void InitializeConsole()
@@ -525,7 +526,10 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         // This may cause problems but ONLY when renaming a ship. It will still display properly regardless of this.
         var nameParts = name.Split(' ');
 
-        var hasSuffix = nameParts.Length > 1 && nameParts.Last().Length < MaxSuffixLength && nameParts.Last().Contains('-');
+        // WOLFGATE(Shipyard) START: a serial longer than the limit, such as MIL-SRP-833, survives a rename too
+        var hasSuffix = nameParts.Length > 1
+            && (nameParts.Last().Length < MaxSuffixLength && nameParts.Last().Contains('-') || LongSerialRegex.IsMatch(nameParts.Last()));
+        // WOLFGATE END
         deed.ShuttleNameSuffix = hasSuffix ? nameParts.Last() : null;
         deed.ShuttleName = String.Join(" ", nameParts.SkipLast(hasSuffix ? 1 : 0));
     }
@@ -920,13 +924,17 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
     /// <param name="mobQuery">A query to get the MobState from an entity</param>
     /// <param name="xformQuery">A query to get the transform component of an entity</param>
     /// <returns>The name of the sapient being if one was found, null otherwise.</returns>
-    public string? FoundOrganics(EntityUid uid, EntityQuery<MobStateComponent> mobQuery, EntityQuery<TransformComponent> xformQuery)
+    public string? FoundOrganics(EntityUid uid, EntityQuery<MobStateComponent> mobQuery, EntityQuery<TransformComponent> xformQuery,
+        bool wgStoring = false) // WOLFGATE(RaceDiona): asked about a body that goes into cryosleep
     {
         var xform = xformQuery.GetComponent(uid);
         var childEnumerator = xform.ChildEnumerator;
 
         while (childEnumerator.MoveNext(out var child))
         {
+            if (wgStoring && HasComp<Content.Server._WG.RaceDiona.WGCouncilSeatComponent>(child)) // WOLFGATE(RaceDiona): a mind in this body's own seat is put out when it is stored
+                continue;
+
             // Ghosts don't stop a ship sale.
             if (HasComp<GhostComponent>(child))
                 continue;
@@ -934,6 +942,10 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
             // WOLFGATE(ShipAi): an AI selling its own ship is aboard it
             if (child == _wgSellingAi)
                 continue;
+
+            // WOLFGATE(CoreUpload): a living body whose mind is in an AI core is someone's, though nobody is in it
+            if (HasComp<Content.Server._WG.CoreUpload.WGEmptyBodyComponent>(child) && TryComp<MobStateComponent>(child, out var wgEmpty) && wgEmpty.CurrentState != Content.Shared.Mobs.MobState.Dead)
+                return Name(child);
 
             // Check if we have a player entity that's either still around or alive and may come back
             if (_player.TryGetSessionByEntity(child, out var session)
@@ -1129,7 +1141,7 @@ public sealed partial class ShipyardSystem : SharedShipyardSystem
         _idSystem.TryChangeFullName(uid, output); // Update the card with owner name
 
         var deedID = EnsureComp<ShuttleDeedComponent>(uid);
-        AssignShuttleDeedProperties(deedID, shuttleDeed.ShuttleUid, shuttleDeed.ShuttleName, shuttleDeed.ShuttleOwner, shuttleDeed.PurchasedWithVoucher, shuttleDeed.PurchaseVoucherUid);
+        AssignShuttleDeedProperties(deedID, shuttleDeed.ShuttleUid, GetFullName(shuttleDeed), shuttleDeed.ShuttleOwner, shuttleDeed.PurchasedWithVoucher, shuttleDeed.PurchaseVoucherUid); // WOLFGATE(Shipyard): the full name, so this deed keeps the serial as well
         Dirty(uid, deedID); // WOLFGATE(ShipAccess): the ship link is networked, and this card may already have held a deed
     }
     #endregion
