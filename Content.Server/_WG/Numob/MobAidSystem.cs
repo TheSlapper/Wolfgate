@@ -17,6 +17,7 @@ using Content.Shared.Timing;
 using Content.Shared.Traits.Assorted;
 using Content.Shared.Whitelist;
 using Content.Shared._Onyx.Medical.Tourniquet;
+using Content.Shared._WG.Numob;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Timing;
@@ -34,6 +35,7 @@ public sealed partial class MobAidSystem : EntitySystem
     [Dependency] private MobInventorySystem _inventory = default!;
     [Dependency] private MobItemUseSystem _items = default!;
     [Dependency] private MobMercySystem _mercy = default!;
+    [Dependency] private MobMotiveSystem _motives = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private UseDelaySystem _useDelay = default!;
@@ -120,7 +122,7 @@ public sealed partial class MobAidSystem : EntitySystem
     /// </summary>
     public bool CanAid(EntityUid uid)
     {
-        if (!TryComp<MobAidComponent>(uid, out var comp))
+        if (!TryComp<MobAidComponent>(uid, out var comp) || !_motives.Worth(uid, MobAct.Aid).Allowed)
             return false;
 
         // A helper choking in bad air helps nobody: its own suit or escape comes first.
@@ -320,7 +322,7 @@ public sealed partial class MobAidSystem : EntitySystem
     /// <summary>Whether the mob has an item to throw to a hurt ally it can't safely walk to. Rate limited.</summary>
     public bool CanThrowAid(EntityUid uid)
     {
-        if (!TryComp<MobAidComponent>(uid, out var comp) || !comp.Throws)
+        if (!TryComp<MobAidComponent>(uid, out var comp) || !comp.Throws || !_motives.Worth(uid, MobAct.Aid).Allowed)
             return false;
 
         var now = _timing.CurTime;

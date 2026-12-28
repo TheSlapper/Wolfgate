@@ -67,6 +67,7 @@ numob-debug-interrupt-job = The job changed or ended.
 numob-debug-interrupt-command = Orders changed.
 numob-debug-interrupt-break = The worker was called back from a break.
 numob-motive-refuse = It refused being cuffed, stripped or dragged.
+numob-motive-breakout = It stopped to break out of its cuffs.
 numob-motive-stranded = It became stranded, or found its way home.
 numob-debug-interrupt-claim = Entity {$owner} took over the claim.
 numob-debug-why-unmet = {$compound} branch {$branch} failed at {$condition}

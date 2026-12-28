@@ -518,9 +518,9 @@ Medics (`WGCrewMedicComponent`, roles `WGCrewParamedic` and `WGCrewSurgeon` in `
 `WGCrewMedicSystem`. Once a second a free medic takes the patient most in need on his home grid or a ship docked to
 it: the dead who can be brought back and hearts in arrest, then the unconscious, the downed and bleeding, the downed,
 anyone who called for help, and anyone lying in a bed that heals. A paramedic takes anyone not yet in a bed, and those
-in beds with minor injuries; a surgeon works the beds. When no medic takes a downed or dead crewmate, the nearest
-idle crewman of its ship is called as a hand (rank `Hand`): it carries them to a bed, or the dead to the morgue, and
-gives CPR. A hand is given no kit, so the treatment that takes one is left to numob's aid, which fetches what it uses.
+in beds with minor injuries; a surgeon works the beds. When no medic takes a downed or revivable crewmate, the
+nearest idle crewman of its ship is called as a hand (rank `Hand`): it carries them to a bed and gives CPR. A hand is
+given no kit, so the treatment that takes one is left to numob's aid, which fetches what it uses.
 `WGCrewMayTreatEvent` on the home grid lets the ship refuse
 someone (ShipCommand refuses the barred and the crew's attackers), and a medic never treats whoever attacked him. On a
 ship with no command he doesn't treat his faction's enemies either, so a crew leaves a boarder it shot where he lies, nor

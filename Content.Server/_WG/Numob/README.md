@@ -119,9 +119,11 @@ can do. Each motive gives:
   a `want` level where the mob starts acting and an `enough` level where it stops.
 - Refusals (Cuffed, Dragged, Stripped) answered with Fight, Flee or BreakFree.
 
-`MobWantsPrecondition` gates an HTN branch on an act, and `MobMotiveSystem.Worth` is the same check from C#. Job
-scores take the weight of the need a job serves. Patrol, looting, aid and EVA don't ask motives: a new user is one
-`Worth` call or one `MobWantsPrecondition`.
+`MobWantsPrecondition` gates an HTN branch on an act, or on it being worth more than another (`over`), and
+`MobMotiveSystem.Worth` is the same check from C#. Of food and drink the mob sees to the one worth more first: the
+weight times how far the need is from met. Job scores take the weight of the need a job serves. A weight of 0 turns the
+acts for a need off, such as looting with `Loot` or treating and carrying allies with `Allies`. `Health`
+decides when the mob goes to buy medicine. What it carries it uses on any wound. Patrol and EVA don't ask motives. Between other acts the order of the tree's branches stands, whatever the weights.
 
 A mob with a purpose leaves the hull only for a reason (adrift, an outside job, a hostile or an ally out there,
 `MobOutsideReasonEvent`). Cut off from its home it heads back. With its home grid destroyed it takes the nearest
@@ -129,8 +131,9 @@ grid with a free airlock as home and opens it by its access. A stranded mob radi
 (`MobMotiveSystem.Purpose`). One stranded adrift with no way to move in space, or down on a wreck or adrift, is towed
 in by an ally that can fly (`MobRescueSystem.Outside`).
 
-Refusals step away from a cuffing or stripping, pull out of a drag, and with BreakFree slip cuffs once no hostile
-has been in sight for 10 s (`MobMotiveSystem.Refusals`). Fully cuffed mobs stop work and can take cover. A cuffed
+Refusals step away from a cuffing or stripping and pull out of a drag. A mob someone goes on cuffing, or cuffs in its
+seat, fights them. With BreakFree a cuffed mob stops and works at its cuffs every 15 s, and runs for cover in between
+(`MobMotiveSystem.Refusals`). Fully cuffed mobs stop work and can take cover. A cuffed
 mob whose motives refuse being dragged protests when a player drags it. On release the mob resumes its usual tree.
 
 ## Jobs, errands and commands
@@ -285,6 +288,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFindPlaceOperator.cs`](HTN/PrimitiveTasks/Operators/MobFindPlaceOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFindRestockOperator.cs`](HTN/PrimitiveTasks/Operators/MobFindRestockOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFindThrowAidOperator.cs`](HTN/PrimitiveTasks/Operators/MobFindThrowAidOperator.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFindTradeUpOperator.cs`](HTN/PrimitiveTasks/Operators/MobFindTradeUpOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFinishPryOperator.cs`](HTN/PrimitiveTasks/Operators/MobFinishPryOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFireMoveOperator.cs`](HTN/PrimitiveTasks/Operators/MobFireMoveOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobFreeOperator.cs`](HTN/PrimitiveTasks/Operators/MobFreeOperator.cs)
@@ -316,6 +320,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobTakeItemOperator.cs`](HTN/PrimitiveTasks/Operators/MobTakeItemOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobTakeSlotOperator.cs`](HTN/PrimitiveTasks/Operators/MobTakeSlotOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobThrowAidOperator.cs`](HTN/PrimitiveTasks/Operators/MobThrowAidOperator.cs)
+- [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobTradeUpOperator.cs`](HTN/PrimitiveTasks/Operators/MobTradeUpOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobTreatOperator.cs`](HTN/PrimitiveTasks/Operators/MobTreatOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobUseInHandOperator.cs`](HTN/PrimitiveTasks/Operators/MobUseInHandOperator.cs)
 - [`Content.Server/_WG/Numob/HTN/PrimitiveTasks/Operators/MobUseSpotOperator.cs`](HTN/PrimitiveTasks/Operators/MobUseSpotOperator.cs)
@@ -409,6 +414,7 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/MobHostSystem.cs`](MobHostSystem.cs)
 - [`Content.Server/_WG/Numob/MobInventoryComponent.cs`](MobInventoryComponent.cs)
 - [`Content.Server/_WG/Numob/MobInventorySystem.Ammo.cs`](MobInventorySystem.Ammo.cs)
+- [`Content.Server/_WG/Numob/MobInventorySystem.Compare.cs`](MobInventorySystem.Compare.cs)
 - [`Content.Server/_WG/Numob/MobInventorySystem.cs`](MobInventorySystem.cs)
 - [`Content.Server/_WG/Numob/MobInventorySystem.Draw.cs`](MobInventorySystem.Draw.cs)
 - [`Content.Server/_WG/Numob/MobInventorySystem.Guns.cs`](MobInventorySystem.Guns.cs)
@@ -505,6 +511,8 @@ source commit or PR. Code AGPL-3.0, no assets.
 - [`Content.Server/_WG/Numob/MobTacticsSystem.cs`](MobTacticsSystem.cs)
 - [`Content.Server/_WG/Numob/MobTakesHostsComponent.cs`](MobTakesHostsComponent.cs)
 - [`Content.Server/_WG/Numob/MobTameComponent.cs`](MobTameComponent.cs)
+- [`Content.Server/_WG/Numob/MobTradeUpComponent.cs`](MobTradeUpComponent.cs)
+- [`Content.Server/_WG/Numob/MobTradeUpSystem.cs`](MobTradeUpSystem.cs)
 - [`Content.Server/_WG/Numob/MobTraitPrototype.cs`](MobTraitPrototype.cs)
 - [`Content.Server/_WG/Numob/MobTraitSlotSystem.cs`](MobTraitSlotSystem.cs)
 - [`Content.Server/_WG/Numob/MobTreatProgress.cs`](MobTreatProgress.cs)

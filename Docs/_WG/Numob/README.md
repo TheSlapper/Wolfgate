@@ -287,6 +287,7 @@ What each Ability and Tuning trait adds:
 - **KnowsExplosives** - the mob gets out of reach of a primed explosive.
 - **LootBodies**, **LootArea** - `MobLoot`: bodies, or the floor and home storage. A mob doing both takes both. Both
   include **LootWants**, the list of what they go for.
+- **TradesUp** - `MobTradeUp`: swaps the mob's gun and armour for better ones it finds.
 - **SoldierBarks**, **PunkBarks** - the bark sets, with Talks. **OwnVoice** - a voice pitch for a mob with
   `SpeechVoice`.
 - **Warn** - `MobWary` that warns: the mob tells a player to leave before it attacks. Punks and Explorers have it.
@@ -1003,6 +1004,18 @@ Mercenaries, Explorers (with their bosses and medics) and Punks have both.
 - `range` (8) - how far it looks for a body or a floor item, every `scanInterval` (2).
 - `seekTries` (3), `seekGap` (3) - walks to the same body or item start at least the gap apart. After that many
   walks that never arrive the mob is done with it.
+
+**MobTradeUp** (trait `TradesUp`) - a calm mob swaps its gun or its armour for a better one on the floor, in its bags
+or, with `LootBodies`, on a body it may loot. It drops the old one and leaves it. Only placed units (`NpcUnits`) have it.
+
+- `margin` (1.25) - how many times better a find must be. Guns compare by damage a second, counting a semi-automatic
+  gun at `semiAutoRate` (4) shots a second at most. Armour compares by the average of blunt, slash, piercing and heat
+  protection, less for a suit that slows (`speedWeight`, 0.5).
+- A gun must be loaded and have spare ammo with it, on the body beside it or already carried. The mob takes up to
+  `spares` (4) magazines or `looseSpares` (16) rounds along.
+- Armour changes only in breathable air, and a pressure suit is never swapped for one that doesn't hold pressure.
+- `range` (8) and `scanInterval` (5 s) - how far and how often it looks. `gunTime` (1.5 s) and `armourTime` (4 s) - how
+  long a swap takes, at least as long as a strip when it comes off a body.
 
 **MobInventory** - replaces the mob's built-in gun with a kit from `mob_kits.yml`.
 

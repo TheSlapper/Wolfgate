@@ -5,6 +5,7 @@ using Content.Shared.Damage;
 using Content.Shared.Interaction;
 using Content.Shared.Mobs.Components;
 using Content.Shared.NPC;
+using Content.Shared._WG.Numob;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Player;
@@ -457,7 +458,7 @@ public sealed partial class MobWreckSystem : IMobJob
             return true;
         }
 
-        if (!TryComp<MobLootComponent>(ent, out var loot))
+        if (!TryComp<MobLootComponent>(ent, out var loot) || !_motives.Worth(ent, MobAct.Loot).Allowed)
             return false;
 
         goal = MobWreckGoal.Item;

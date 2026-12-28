@@ -151,18 +151,10 @@
       minThirstState: Thirsty
     - !type:MobWantsPrecondition
       act: Drink
+      over: Eat
     tasks:
-    # A walk to a vendor that fails at once is not planned again every second.
-    - !type:HTNPrimitiveTask
-      operator: !type:MobHoldOnFailOperator
-        wait: 5
-    - !type:HTNPrimitiveTask
-      operator: !type:MobFindVendorOperator
-        sells: Drink
-        place: WGPlaceVendor
-        claim: true
     - !type:HTNCompoundTask
-      task: WGNumobBuyMealCompound
+      task: WGNumobBuyDrinkCompound
   - preconditions:
     - !type:HungryPrecondition
       minHungerState: Peckish
@@ -180,6 +172,15 @@
         claim: true
     - !type:HTNCompoundTask
       task: WGNumobBuyMealCompound
+  # Food was worth more, but there was none to buy.
+  - preconditions:
+    - !type:ThirstyPrecondition
+      minThirstState: Thirsty
+    - !type:MobWantsPrecondition
+      act: Drink
+    tasks:
+    - !type:HTNCompoundTask
+      task: WGNumobBuyDrinkCompound
   # A break: now and then a snack from a machine, eaten by the branches above,
   - preconditions:
     - !type:MobOffDutyPrecondition
@@ -240,6 +241,23 @@
     tasks:
     - !type:HTNPrimitiveTask
       operator: !type:MobEndBreakOperator
+
+# Buys a drink and drinks it.
+- type: htnCompound
+  id: WGNumobBuyDrinkCompound
+  branches:
+  - tasks:
+    # A walk to a vendor that fails at once is not planned again every second.
+    - !type:HTNPrimitiveTask
+      operator: !type:MobHoldOnFailOperator
+        wait: 5
+    - !type:HTNPrimitiveTask
+      operator: !type:MobFindVendorOperator
+        sells: Drink
+        place: WGPlaceVendor
+        claim: true
+    - !type:HTNCompoundTask
+      task: WGNumobBuyMealCompound
 
 # Walk to the chosen vendor, collect the purchase and consume it.
 - type: htnCompound

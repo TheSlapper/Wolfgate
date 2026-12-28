@@ -1,5 +1,25 @@
+# Eats or drinks what lies about once starving or parched, the one worth more to the mob first.
 - type: htnCompound
   id: WGNumobRefreshCompound
+  branches:
+    - preconditions:
+        - !type:MobWantsPrecondition
+          act: Eat
+          over: Drink
+      tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobEatNearbyCompound
+
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobDrinkNearbyCompound
+
+    - tasks:
+        - !type:HTNCompoundTask
+          task: WGNumobEatNearbyCompound
+
+- type: htnCompound
+  id: WGNumobEatNearbyCompound
   branches:
     - tasks:
         - !type:HTNPrimitiveTask
@@ -32,6 +52,9 @@
           operator: !type:WaitOperator
             key: IdleTime
 
+- type: htnCompound
+  id: WGNumobDrinkNearbyCompound
+  branches:
     - tasks:
         - !type:HTNPrimitiveTask
           preconditions:

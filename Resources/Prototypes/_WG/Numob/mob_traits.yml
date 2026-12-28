@@ -122,6 +122,15 @@
   components:
   - type: MobNeeds
 
+# Swaps its gun and armour for better ones it finds on the floor and, with LootBodies, on bodies (MobTradeUpSystem).
+- type: mobTrait
+  id: TradesUp
+  layer: Ability
+  slots:
+    WGNumobSlotDuty: [ WGNumobTradeUpCompound ]
+  components:
+  - type: MobTradeUp
+
 # Knows what its own body and gear let it do right now (MobSelfSystem): hands, legs, light, air, suit, weapon.
 - type: mobTrait
   id: KnowsSelf

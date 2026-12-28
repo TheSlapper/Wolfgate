@@ -13,6 +13,10 @@ public sealed partial class MobWantsPrecondition : HTNPrecondition
     [DataField(required: true)]
     public MobAct Act;
 
+    /// <summary>The act must also be worth at least as much to the mob as this one.</summary>
+    [DataField]
+    public MobAct? Over;
+
     /// <summary>Checks against the level where the mob stops, not where it starts, for an act already begun.</summary>
     [DataField]
     public bool Continuing;
@@ -26,6 +30,7 @@ public sealed partial class MobWantsPrecondition : HTNPrecondition
     public override bool IsMet(NPCBlackboard blackboard)
     {
         var owner = blackboard.GetValue<EntityUid>(NPCBlackboard.Owner);
-        return _motives.Worth(owner, Act, !Continuing).Allowed;
+        var worth = _motives.Worth(owner, Act, !Continuing);
+        return worth.Allowed && (Over is not { } other || worth.Score >= _motives.Worth(owner, other).Score);
     }
 }

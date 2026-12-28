@@ -65,7 +65,9 @@ public sealed partial class NumobSystem
         if (!IsRestrained(uid))
             return htn.RootTask;
 
-        return CompOrNull<PullableComponent>(uid)?.BeingPulled == true ? WaitForRelease : Surrender;
+        return CompOrNull<PullableComponent>(uid)?.BeingPulled == true || _motives.BreakingOut(uid)
+            ? WaitForRelease
+            : Surrender;
     }
 
     /// <summary>A conscious captive whose motives refuse being dragged protests aloud when a player drags it.</summary>

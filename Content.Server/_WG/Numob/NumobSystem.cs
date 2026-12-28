@@ -589,12 +589,14 @@ public sealed partial class NumobSystem : EntitySystem
         if (TryComp<HTNComponent>(ent, out var htn))
         {
             SetPlanEarlyExit(htn, _planEarlyExit);
-            SyncVision(ent, htn);
             SyncDoorUse(ent, htn);
         }
 
         var applied = new MobTraitsAppliedEvent();
         RaiseLocalEvent(ent, ref applied);
+        // After the event, as a handler may set the vision range.
+        if (htn != null)
+            SyncVision(ent, htn);
         return true;
     }
 

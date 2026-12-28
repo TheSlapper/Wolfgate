@@ -671,7 +671,7 @@ public sealed partial class MobInventorySystem
     }
 
     /// <summary>How many rounds the gun or magazine takes.</summary>
-    private int Capacity(EntityUid gun)
+    public int Capacity(EntityUid gun)
     {
         var count = new GetAmmoCountEvent();
         RaiseLocalEvent(gun, ref count);

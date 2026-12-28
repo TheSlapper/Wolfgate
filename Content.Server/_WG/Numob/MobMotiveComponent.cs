@@ -37,6 +37,10 @@ public sealed partial class MobMotiveComponent : Component
     [ViewVariables]
     public TimeSpan NextBreakout;
 
+    /// <summary>Until when a cuffed mob stands still for its try at the cuffs to start.</summary>
+    [ViewVariables]
+    public TimeSpan BreakoutUntil;
+
     /// <summary>The grid the mob last had as its leash home, to tell when that home is destroyed.</summary>
     [ViewVariables]
     public EntityUid? Home;

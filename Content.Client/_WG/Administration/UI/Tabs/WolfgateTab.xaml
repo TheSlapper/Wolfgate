@@ -6,6 +6,7 @@
     xmlns:power="clr-namespace:Content.Client._WG.Administration.UI.GridPower"
     xmlns:ert="clr-namespace:Content.Client._WG.Administration.UI.Ert"
     xmlns:crew="clr-namespace:Content.Client._WG.NpcCrew"
+    xmlns:units="clr-namespace:Content.Client._WG.NpcUnits"
     xmlns:vehiclecrew="clr-namespace:Content.Client._WG.NpcVehicleCrew"
     xmlns:encounters="clr-namespace:Content.Client._WG.Encounters"
     xmlns:planets="clr-namespace:Content.Client._WG.Planets.Administration"
@@ -17,6 +18,7 @@
     <ScrollContainer HScrollEnabled="False" ReturnMeasure="True" VerticalExpand="True" HorizontalExpand="True">
         <GridContainer Columns="3">
             <cc:UICommandButton Command="wg_crew" Text="{Loc wg-crew-setup-title}" WindowType="{x:Type crew:WGCrewSetupWindow}" />
+            <cc:UICommandButton Command="wg_npcunits" Text="{Loc wg-npc-units-title}" WindowType="{x:Type units:WGNpcUnitWindow}" />
             <cc:UICommandButton Command="wg_vehiclecrew" Text="{Loc wg-vehiclecrew-panel-title}" WindowType="{x:Type vehiclecrew:WGVehicleCrewPanel}" />
             <cc:UICommandButton Command="wg_encounter" Text="{Loc wg-encounter-admin-title}" WindowType="{x:Type encounters:WGEncounterWindow}" />
             <cc:UICommandButton Command="playinternetsound" Text="{Loc wg-admin-tab-internet-sound}" WindowType="{x:Type internet:InternetSoundAdminWindow}" />

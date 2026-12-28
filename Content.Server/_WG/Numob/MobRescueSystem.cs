@@ -15,6 +15,7 @@ using Content.Shared.Movement.Pulling.Components;
 using Content.Shared.Movement.Pulling.Systems;
 using Content.Shared.NPC;
 using Content.Shared.Physics;
+using Content.Shared._WG.Numob;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
@@ -456,7 +457,7 @@ public sealed partial class MobRescueSystem : EntitySystem, IMobJob
     /// <summary>Takes on the nearest fallen ally that has somewhere better to lie.</summary>
     private void Look(Entity<MobRescueComponent> ent)
     {
-        if (Downed().Count == 0 || !_senses.IsFighting(ent))
+        if (Downed().Count == 0 || !_senses.IsFighting(ent) || !_motives.Worth(ent, MobAct.Rescue).Allowed)
             return;
 
         var own = _transform.GetMapCoordinates(ent);

@@ -17,6 +17,7 @@ using Content.Shared.Strip.Components;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Whitelist;
+using Content.Shared._WG.Numob;
 using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
@@ -36,6 +37,7 @@ public sealed partial class MobLootSystem : EntitySystem
     [Dependency] private InventorySystem _inventory = default!;
     [Dependency] private MobInventorySystem _mobInventory = default!;
     [Dependency] private MobItemUseSystem _items = default!;
+    [Dependency] private MobMotiveSystem _motives = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobSupplySystem _supply = default!;
     [Dependency] private NpcFactionSystem _faction = default!;
@@ -78,7 +80,7 @@ public sealed partial class MobLootSystem : EntitySystem
                 continue;
 
             loot.NextScan = now + _ai.Pace(uid, loot.ScanInterval);
-            if (senses.Hostile != null)
+            if (senses.Hostile != null || !_motives.Worth(uid, MobAct.Loot).Allowed)
             {
                 SetTarget(loot, null, null);
                 continue;
@@ -261,7 +263,7 @@ public sealed partial class MobLootSystem : EntitySystem
     }
 
     /// <summary>Whether the body is out of the fight, not an ally and not done with, whatever it holds.</summary>
-    private bool CanLootBody(Entity<MobLootComponent> ent, EntityUid body)
+    public bool CanLootBody(Entity<MobLootComponent> ent, EntityUid body)
     {
         return body != ent.Owner
             && Exists(body)

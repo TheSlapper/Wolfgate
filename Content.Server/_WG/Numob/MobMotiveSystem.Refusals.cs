@@ -44,11 +44,17 @@ public sealed partial class MobMotiveSystem
     /// <summary>How long a mob that fights a refusal holds the grudge.</summary>
     private static readonly TimeSpan FightGrudge = TimeSpan.FromMinutes(2);
 
-    /// <summary>How long a cuffed mob goes without seeing a hostile before it tries its cuffs.</summary>
-    private static readonly TimeSpan BreakoutUnseen = TimeSpan.FromSeconds(10);
+    /// <summary>A mob cuffed by the same one again within this time of stepping away fights instead.</summary>
+    private static readonly TimeSpan PersistTime = TimeSpan.FromSeconds(5);
 
-    /// <summary>Wait between tries at the cuffs.</summary>
+    /// <summary>Wait between tries at the cuffs, in which a cuffed mob runs for cover.</summary>
     private static readonly TimeSpan BreakoutRetry = TimeSpan.FromSeconds(15);
+
+    /// <summary>How long a cuffed mob stands still for a try to start, as moving breaks it off.</summary>
+    private static readonly TimeSpan BreakoutHold = TimeSpan.FromSeconds(3);
+
+    /// <summary>Speed in m/s above which a dragged mob can't work at its cuffs.</summary>
+    private const float DraggedSpeed = 0.1f;
 
     private TimeSpan _nextDoAfterScan;
     private EntityQuery<HandcuffComponent> _handcuffQuery;
@@ -128,8 +134,8 @@ public sealed partial class MobMotiveSystem
             var restrained = _ai.IsRestrained(uid);
             if (!restrained && _pullableQuery.TryComp(uid, out var pullable) && pullable.Puller is { } puller)
                 Refuse((uid, motive), MobRefusal.Dragged, puller, now);
-            else if (restrained && now >= motive.NextBreakout)
-                TryBreakout((uid, motive), now);
+            else if (restrained)
+                UpdateBreakout((uid, motive), now);
 
             if (!restrained && _mobState.IsAlive(uid))
                 UpdateStranded((uid, motive), now);
@@ -141,9 +147,18 @@ public sealed partial class MobMotiveSystem
     {
         if (mob.Comp.Profile.Refuses[(int) refusal] is not { } response
             || mob.Comp.RefuseFrom == by && now < mob.Comp.AnsweredUntil
-            || !_mobState.IsAlive(mob) || !_blocker.CanMove(mob) || _faction.IsEntityFriendly(mob.Owner, by)
+            || !_mobState.IsAlive(mob) || _faction.IsEntityFriendly(mob.Owner, by)
             || _morale.GetActingState(mob) == MobMoraleState.Surrender)
             return;
+
+        var stuck = !_blocker.CanMove(mob);
+        if (stuck && !_blocker.CanInteract(mob, by))
+            return;
+
+        // One in a seat or at a helm can't step away, and stepping away didn't stop one who goes on.
+        if (refusal == MobRefusal.Cuffed && response == MobRefusalResponse.BreakFree
+            && (stuck || mob.Comp.RefuseFrom == by && now - mob.Comp.RefuseUntil < PersistTime))
+            response = MobRefusalResponse.Fight;
 
         mob.Comp.RefuseFrom = by;
         mob.Comp.RefuseUntil = now + StepAwayTime;
@@ -170,17 +185,34 @@ public sealed partial class MobMotiveSystem
         }
     }
 
-    /// <summary>Tries the player's own breakout from cuffs, while no hostile has been seen for a while.</summary>
-    private void TryBreakout(Entity<MobMotiveComponent> mob, TimeSpan now)
+    /// <summary>Whether the mob stands still to work at its cuffs (<see cref="NumobSystem.PlanRoot"/>).</summary>
+    public bool BreakingOut(EntityUid mob)
     {
-        mob.Comp.NextBreakout = now + BreakoutRetry;
+        return _query.TryComp(mob, out var motive) && motive.Profile.Refuses[(int) MobRefusal.Cuffed] != null
+               && (_timing.CurTime < motive.BreakoutUntil || HasComp<ActiveDoAfterComponent>(mob));
+    }
+
+    /// <summary>Tries the player's own breakout from cuffs: the mob stops, then starts it on its next check.</summary>
+    private void UpdateBreakout(Entity<MobMotiveComponent> mob, TimeSpan now)
+    {
         if (mob.Comp.Profile.Refuses[(int) MobRefusal.Cuffed] != MobRefusalResponse.BreakFree
             || !_mobState.IsAlive(mob) || HasComp<ActiveDoAfterComponent>(mob)
             || _pullableQuery.TryComp(mob, out var pullable) && pullable.BeingPulled
-            || _senses.Sense(mob) is { Hostile: not null } senses
-            && (senses.HostileVisible || now - senses.LastSeen < BreakoutUnseen))
+            && _physicsQuery.TryComp(mob, out var body) && body.LinearVelocity.LengthSquared() > DraggedSpeed * DraggedSpeed)
             return;
 
+        if (now >= mob.Comp.BreakoutUntil)
+        {
+            if (now < mob.Comp.NextBreakout)
+                return;
+
+            mob.Comp.NextBreakout = now + BreakoutRetry;
+            mob.Comp.BreakoutUntil = now + BreakoutHold;
+            _jobs.DropPlan(mob, "numob-motive-breakout");
+            return;
+        }
+
+        mob.Comp.BreakoutUntil = now;
         _ai.Log(mob, RefuseNames[(int) MobRefusal.Cuffed]);
         if (_ai.Tracing)
             _ai.TraceNote(mob, "motive", "tries its cuffs");

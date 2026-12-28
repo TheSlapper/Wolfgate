@@ -138,11 +138,11 @@ public sealed partial class WGCrewEvaSystem : EntitySystem
     {
         if (!_inventory.TryGetSlotEntity(mob, "head", out var head)
             || !TryComp<AttachedClothingComponent>(head, out var attached)
-            || !_inventory.TryGetSlotEntity(mob, "outerClothing", out var suit) || attached.AttachedUid != suit
-            || !TryComp<ToggleableClothingComponent>(suit, out var toggleable) || toggleable.ClothingUids.Count != 1)
+            || !_inventory.TryGetSlotEntity(mob, "outerClothing", out var suit) || attached.AttachedUid != suit)
             return false;
 
-        RaiseLocalEvent(suit.Value, new ToggleClothingEvent { Performer = mob });
+        // Names the helmet, as the plain toggle only opens a menu on a suit with several pieces.
+        RaiseLocalEvent(suit.Value, new ToggleableClothingUiMessage(GetNetEntity(head.Value)) { Actor = mob });
         return !_inventory.TryGetSlotEntity(mob, "head", out var worn) || worn != head;
     }
 

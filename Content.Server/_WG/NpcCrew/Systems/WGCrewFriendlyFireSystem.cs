@@ -1,4 +1,5 @@
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.NpcUnits;
 using Content.Server._WG.Numob;
 using Content.Server.NPC.Components;
 using Content.Shared._Onyx.Wounds;
@@ -32,6 +33,7 @@ public sealed partial class WGCrewFriendlyFireSystem : EntitySystem
     [Dependency] private SharedProjectileSystem _projectiles = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private WoundDamageRoutingSystem _wounds = default!;
+    [Dependency] private WGNpcUnitSystem _units = default!;
 
     /// <summary>How long one crew command attributes the weapon's automatic burst.</summary>
     private static readonly TimeSpan BurstWindow = TimeSpan.FromSeconds(1);
@@ -166,7 +168,7 @@ public sealed partial class WGCrewFriendlyFireSystem : EntitySystem
         if (!HasComp<MobStateComponent>(ent) || !HasComp<WoundHostComponent>(ent) || _wounds.IsRouting(ent))
             return;
 
-        var scale = SkillScale(ent, args.Origin);
+        var scale = SkillScale(ent, args.Origin) * _units.DamageScale(ent, args.Origin);
         if (scale != 1f)
             args.Damage = args.Damage * scale;
     }
@@ -177,7 +179,7 @@ public sealed partial class WGCrewFriendlyFireSystem : EntitySystem
         if (!HasComp<MobStateComponent>(uid) || HasComp<WoundHostComponent>(uid) || !args.Damage.AnyPositive())
             return;
 
-        var scale = SkillScale(uid, args.Origin);
+        var scale = SkillScale(uid, args.Origin) * _units.DamageScale(uid, args.Origin);
         if (scale != 1f)
             args.Damage = args.Damage * scale;
     }

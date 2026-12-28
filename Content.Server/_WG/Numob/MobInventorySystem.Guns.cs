@@ -339,7 +339,8 @@ public sealed partial class MobInventorySystem
         return TryComp<ContainerAmmoProviderComponent>(gun, out var provider) && TryGetSlot(gun, provider.Container, out slot);
     }
 
-    private bool Recharges(EntityUid gun)
+    /// <summary>Whether the gun refills itself, so it needs no spare ammo.</summary>
+    public bool Recharges(EntityUid gun)
     {
         return HasComp<RechargeBasicEntityAmmoComponent>(gun) || HasComp<BatterySelfRechargerComponent>(gun);
     }

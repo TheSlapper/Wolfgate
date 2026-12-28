@@ -1082,6 +1082,24 @@
         - !type:HTNPrimitiveTask
           operator: !type:MobTakeItemOperator
 
+# Walk to a better gun or suit and swap to it (the TradesUp trait).
+- type: htnCompound
+  id: WGNumobTradeUpCompound
+  branches:
+    - tasks:
+        - !type:HTNPrimitiveTask
+          operator: !type:MobFindTradeUpOperator
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MoveToOperator
+            pathfindInPlanning: false
+            targetKey: TradeUpCoordinates
+            rangeKey: InteractRange
+            brakeMaxVelocity: null
+
+        - !type:HTNPrimitiveTask
+          operator: !type:MobTradeUpOperator
+
 # Fetches what meets a need the mob posted, such as a prying tool for a dead door (MobNeedSystem). The task that met
 # the need plans again once the item is in hand.
 - type: htnCompound

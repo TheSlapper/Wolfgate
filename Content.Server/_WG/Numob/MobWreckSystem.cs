@@ -94,7 +94,8 @@ public sealed partial class MobWreckSystem : EntitySystem
 
     /// <summary>
     /// Whether the grid is a wreck to the mob: a piece broken off a ship, or a ship knocked out for good, with nobody
-    /// alive aboard but its allies. A station or a protected grid never is.
+    /// alive aboard but its allies, and none of those the grid's own crew on their feet. A station or a protected grid
+    /// never is.
     /// </summary>
     public bool IsWreck(EntityUid mob, EntityUid grid)
     {
@@ -102,14 +103,11 @@ public sealed partial class MobWreckSystem : EntitySystem
             || HasComp<StationMemberComponent>(grid) && !HasComp<ShuttleDeedComponent>(grid))
             return false;
 
-        var looted = false;
         if (PieceOf(grid) == null)
         {
             if (_shipStatus.IsDisabled(grid))
                 _knockedOut.Add(grid);
-            else if (_knockedOut.Contains(grid))
-                looted = true;
-            else
+            else if (!_knockedOut.Contains(grid))
                 return false;
         }
 
@@ -121,7 +119,7 @@ public sealed partial class MobWreckSystem : EntitySystem
             if (other == mob || TerminatingOrDeleted(other))
                 continue;
 
-            if (!_ai.IsAlly(mob, other) || looted && !_ai.IsDowned(other) && Mans(other, grid))
+            if (!_ai.IsAlly(mob, other) || !_ai.IsDowned(other) && Mans(other, grid))
             {
                 _knockedOut.Remove(grid);
                 return false;

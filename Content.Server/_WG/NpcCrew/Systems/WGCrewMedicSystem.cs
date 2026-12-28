@@ -8,7 +8,6 @@ using Content.Server.Ghost;
 using Content.Server.Medical;
 using Content.Server.Medical.Components;
 using Content.Server.Shuttles.Systems;
-using Content.Server.Storage.Components;
 using Content.Server.Storage.EntitySystems;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.Wolfmed.Consciousness;
@@ -305,7 +304,10 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
     /// <summary>Free crewmen who can be called to carry a patient, and the grid each is posted to.</summary>
     private readonly List<(EntityUid Uid, EntityUid Home)> _freeHands = new();
 
-    /// <summary>Gives each downed or dead crewmate no medic has taken the nearest free crewman of its ship.</summary>
+    /// <summary>
+    /// Gives each downed or revivable crewmate no medic has taken the nearest free crewman of its ship. The dead past
+    /// reviving are left to a paramedic.
+    /// </summary>
     private void CallHands()
     {
         _freeHands.Clear();
@@ -332,7 +334,7 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
         while (bodies.MoveNext(out var patient, out _, out var xform) && _freeHands.Count > 0)
         {
             if (xform.GridUid is not { } grid || !IsDown(patient) || UnderCare(patient)
-                || OnBed(patient) && !MorgueBound(patient) && !_life.InArrest(patient)
+                || OnBed(patient) && !_life.InArrest(patient) || MorgueBound(patient)
                 || _container.IsEntityInContainer(patient)
                 || _handSkip.TryGetValue(patient, out var skipUntil) && now < skipUntil)
                 continue;
@@ -710,7 +712,7 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
             return true;
         }
 
-        if (_interaction.InRangeUnobstructed(mob, heading, Reach) || BesideDrawer(mob, heading))
+        if (_interaction.InRangeUnobstructed(mob, heading, Reach))
             return Arrive(medic, patient, heading);
 
         if (++medic.Comp.PullTries > MaxPullTries)
@@ -732,8 +734,6 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
 
         medic.Comp.Destination = destination;
         Say(medic, "wg-crew-medic-take-in");
-        if (HasComp<MorgueComponent>(destination))
-            _buckle.TryUnbuckle(patient, mob, popup: false);
         TakeHold(mob, patient);
         return true;
     }
@@ -1050,7 +1050,8 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
     public bool NeedsTakingIn(Entity<WGCrewMedicComponent> medic, EntityUid patient)
     {
         return medic.Comp.Rank != WGCrewMedicRank.Surgeon
-               && (!OnBed(patient) || MorgueBound(patient))
+               && !OnBed(patient)
+               && (medic.Comp.Rank != WGCrewMedicRank.Hand || !MorgueBound(patient))
                && !_container.IsEntityInContainer(patient)
                && IsDown(patient);
     }
@@ -1130,22 +1131,10 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
         }
     }
 
-    /// <summary>Whether the destination is a morgue drawer within arm's length, whatever stands in the line to it.</summary>
-    private bool BesideDrawer(EntityUid mob, EntityUid destination)
-    {
-        return HasComp<MorgueComponent>(destination)
-               && (_transform.GetMapCoordinates(mob).Position - _transform.GetMapCoordinates(destination).Position).Length() <= Reach;
-    }
-
     /// <summary>Whether a morgue drawer is shut and has room for this body.</summary>
     private bool DrawerTakes(EntityUid drawer, EntityUid body)
     {
-        if (_storage.IsOpen(drawer))
-            return false;
-
-        return CompOrNull<BuckleComponent>(body)?.Buckled == true
-            ? TryComp<EntityStorageComponent>(drawer, out var storage) && storage.Contents.ContainedEntities.Count < storage.Capacity
-            : _storage.CanInsert(body, drawer);
+        return !_storage.IsOpen(drawer) && _storage.CanInsert(body, drawer);
     }
 
     /// <summary>At the bed or morgue: lets go and puts the patient in it. Done with it, unless the bed is its to work.</summary>
@@ -1164,7 +1153,7 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
             return true;
         }
 
-        if (!_interaction.InRangeUnobstructed(medic.Owner, destination, Reach) && !BesideDrawer(medic.Owner, destination))
+        if (!_interaction.InRangeUnobstructed(medic.Owner, destination, Reach))
             return true;
 
         LetGo(medic.Owner, patient);
