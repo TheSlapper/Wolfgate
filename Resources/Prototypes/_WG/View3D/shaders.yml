@@ -1,0 +1,35 @@
+- type: shader
+  id: WGView3DSurface
+  kind: source
+  path: "/Textures/_WG/View3D/surface.swsl"
+  depth:
+    write: true
+    func: Less
+
+- type: shader
+  id: WGView3DGlass
+  kind: source
+  path: "/Textures/_WG/View3D/surface.swsl"
+  depth:
+    write: false
+    func: Less
+
+- type: shader
+  id: WGView3DGlowMask
+  kind: source
+  path: "/Textures/_WG/View3D/glow.swsl"
+
+- type: shader
+  id: WGView3DFlat
+  kind: source
+  path: "/Textures/_WG/View3D/flat.swsl"
+
+- type: shader
+  id: WGView3DCopy
+  kind: source
+  path: "/Textures/_WG/View3D/copy.swsl"
+
+- type: shader
+  id: WGView3DGhost
+  kind: source
+  path: "/Textures/_WG/View3D/ghost.swsl"

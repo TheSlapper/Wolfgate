@@ -18,6 +18,7 @@ public sealed partial class WGGraphicsTab : Control
         RobustXamlLoader.Load(this);
 
         WgAddDisplayOptions();
+        WgAddView3D();
         Control.AddOptionDropDown(
             InteractionParticleCVars.Mode,
             DropDownInteractionParticles,

@@ -1,0 +1,167 @@
+- type: view3DSettings
+  abstract: true
+  id: WGBaseView3DView
+  camera:
+    heightScale: 1
+    nearCut: 0.25
+    depthRange: 128
+  ground:
+    radius: 40
+    margin: 3
+  walls:
+    storeyHeight: 1
+    topColor: "#000000"
+    mountGap: 0.02
+    countsAsWall:
+      occluders: true
+      smoothKeys:
+      - walls
+      - windows
+      tags: []
+  cutaway:
+    height: 0.1
+    fadeSeconds: 0.2
+    range: 12
+    nearerBy: 0.25
+  shading:
+    side: 0.8
+    away: 0.65
+    facingTurn: 0.5
+    lightReach: 0.5
+    openWallLightIndoors: false
+  sprites:
+    flatUpTo: HighFloorObjects
+    standOnFurniture: true
+    cameraSquash: 0.5
+    stretchMin: 0.5
+    stretchMax: 2
+    sheetSize: 2048
+    largestSprite: 512
+    sheetGap: 4
+    border: 2
+    offscreenMargin: 96
+    offscreenMarginBelow: 288
+    drawDepthStep: 0.00001
+    attachReach: 1.5
+    emptyBelowAlpha: 0.05
+    softGlow: true
+  blocks:
+  # Tables, counters, desks and altars.
+  - with: [ PlaceableSurface, Climbable ]
+    without: [ EntityStorage, Strap, ApcPowerReceiver ]
+    height: 11
+    topShare: 0.75
+  # Couches, benches and beds. A single chair does not reach the edge of its tile.
+  - with: [ Strap ]
+    without: [ MobState ]
+    touchesEdge: true
+    height: 8
+    topShare: 0.8
+  stealth:
+    ownBody: 0.15
+    shimmer: 0.03
+  upperFloors:
+    shown: 9
+    buildingMaxTiles: 2048
+  lowerFloors:
+    shown: 10
+  flying:
+    height: 0.5
+  freeLook:
+    turnPerPixel: -0.25
+    tiltPerPixel: 0.15
+    turnEasing: 5
+    settleSeconds: 0.5
+    pitchMin: 20
+    pitchMax: 75
+    zoomIn: 3
+    zoomOut: 1
+    zoomStep: 1.1
+    zoomEasing: 12
+  seeThrough:
+    width: 1
+    height: 1.6
+    opacity: 0.1
+    fullShare: 0.5
+    gap: 0.05
+    dotSize: 1
+  picking:
+    highlight: "#E0B84CFF"
+  previews:
+    opacity: 1
+    ghostOpacity: 0.75
+  speed:
+    sightCheckSeconds: 0.1
+    wallRescanSeconds: 2
+    buildingCheckSeconds: 0.5
+    upperFloorRefreshFrames: 2
+    groundRefreshFrames: 2
+    wallLightRefreshFrames: 4
+    upperWallReuseSeconds: 2
+    upperWallReuseMargin: 2
+    groundSizeStep: 4
+    groundShrinkSeconds: 1.5
+    floorSquareTiles: 4
+  generatedFaces:
+    rowsFrom: Middle
+    middleFrom: 0
+    middleTo: 1
+    bottomRows: 6
+    darkCentreRatio: 0.6
+    rimShare: 0.125
+    centreInset: 0.25
+    rimAboveAlpha: 0.5
+    brightness: 0.85
+    bottomBrightness: 0.65
+    topLineColor: "#FFFFFF40"
+    topLineRows: 2
+    endBrightness: 0.7
+    endColumns: 2
+    glassBelowAlpha: 0.9
+    glassFrameRows: 3
+    glassShine: 0.15
+    glassShineEvery: 11
+    glassShineWidth: 2
+    glassMinAlpha: 0.35
+
+- type: view3DSettings
+  parent: WGBaseView3DView
+  id: WGOblique
+  camera:
+    projection: Oblique
+    snapToPixels: true
+
+- type: view3DSettings
+  parent: WGBaseView3DView
+  id: WGTilted
+  camera:
+    projection: Perspective
+    pitch: 55
+    fieldOfView: 25
+
+- type: view3DSettings
+  parent: WGBaseView3DView
+  id: WGLow
+  camera:
+    projection: Perspective
+    pitch: 42
+    fieldOfView: 22
+
+- type: view3DSettings
+  parent: WGBaseView3DView
+  id: WGSteep
+  camera:
+    projection: Perspective
+    pitch: 68
+    fieldOfView: 20
+
+- type: view3DSettings
+  parent: WGBaseView3DView
+  id: WGIsometric
+  camera:
+    projection: Perspective
+    pitch: 30
+    fieldOfView: 2
+    yaw: 45
+  ground:
+    sameAtEveryAngle: true

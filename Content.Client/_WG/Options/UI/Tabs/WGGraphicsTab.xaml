@@ -9,6 +9,7 @@
                 <Label Text="{Loc 'ui-options-quality-label'}" StyleClasses="LabelKeyText"/>
                 <ui:OptionDropDown Name="DropDownInteractionParticles" Title="{Loc 'ui-options-interaction-particles'}" ToolTip="{Loc 'ui-options-interaction-particles-tooltip'}" />
                 <ui:OptionDropDown Name="DropDownWeatherQuality" Title="{Loc 'ui-options-wolf-weather-quality'}" />
+                <CheckBox Name="View3DCheckBox" Text="{Loc 'ui-options-wg-view3d'}" Visible="False" />
                 <CheckBox Name="ParallaxEnabledCheckBox" Text="{Loc 'ui-options-wg-parallax-enabled'}" />
                 <CheckBox Name="RenderStarSystemCheckBox" Text="{Loc 'ui-options-render-star-system'}" />
                 <CheckBox Name="BloomCheckBox" Text="{Loc 'ui-options-wg-bloom'}" />

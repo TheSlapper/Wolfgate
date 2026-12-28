@@ -63,6 +63,7 @@ narrowed to its text. Only named checkboxes, sliders and drop-downs have keys, s
 - [`Content.Client/_WG/Options/UI/Tabs/WGChatTab.xaml`](UI/Tabs/WGChatTab.xaml)
 - [`Content.Client/_WG/Options/UI/Tabs/WGChatTab.xaml.cs`](UI/Tabs/WGChatTab.xaml.cs)
 - [`Content.Client/_WG/Options/UI/Tabs/WGGraphicsTab.DisplayOptions.cs`](UI/Tabs/WGGraphicsTab.DisplayOptions.cs)
+- [`Content.Client/_WG/Options/UI/Tabs/WGGraphicsTab.View3D.cs`](UI/Tabs/WGGraphicsTab.View3D.cs)
 - [`Content.Client/_WG/Options/UI/Tabs/WGGraphicsTab.WolfWeather.cs`](UI/Tabs/WGGraphicsTab.WolfWeather.cs)
 - [`Content.Client/_WG/Options/UI/Tabs/WGGraphicsTab.xaml`](UI/Tabs/WGGraphicsTab.xaml)
 - [`Content.Client/_WG/Options/UI/Tabs/WGGraphicsTab.xaml.cs`](UI/Tabs/WGGraphicsTab.xaml.cs)

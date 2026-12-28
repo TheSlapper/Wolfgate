@@ -1,3 +1,4 @@
+using Content.Client._WG.View3D;
 using Content.Client._WG.MappingMode.Modes;
 using Content.Client._WG.MappingMode.Palette;
 using Content.Client._WG.MappingMode.Panels;
@@ -357,7 +358,7 @@ public sealed partial class WGMappingScreenUIController : UIController
         if (_screen == null ||
             position.MapId == MapId.Nullspace ||
             _screen.GetWidget<MainViewport>() is not { } viewport ||
-            UIManager.MouseGetControl(mouse) != viewport.Viewport)
+            !View3DViewport.IsGameView(UIManager.MouseGetControl(mouse), viewport.Viewport))
         {
             readout.SetCursor(Loc.GetString("wg-mapping-screen-cursor-none"), string.Empty, string.Empty, string.Empty);
             return;

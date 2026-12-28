@@ -1,0 +1,24 @@
+preset raw;
+
+const highp float HOLE_BELOW_ALPHA = 0.5;
+
+uniform highp vec4 tint;
+uniform highp float opacity;
+
+varying highp vec3 vUvW;
+
+void vertex()
+{
+    VERTEX = apply_mvp(VERTEX);
+    VERTEX_Z = 0.0;
+    vUvW = vec3(tCoord, tCoord2.x);
+}
+
+void fragment()
+{
+    highp vec4 tex = zTextureSpec(TEXTURE, vUvW.xy / vUvW.z);
+    if (tex.a < HOLE_BELOW_ALPHA)
+        discard;
+
+    COLOR = vec4(tex.rgb * tint.rgb, tint.a * opacity);
+}

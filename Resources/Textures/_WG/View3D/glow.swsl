@@ -1,0 +1,9 @@
+light_mode unshaded;
+
+void fragment()
+{
+    if (VtxModulate.x < 0.0)
+        COLOR = zTexture(UV);
+    else
+        COLOR = vec4(0.0);
+}

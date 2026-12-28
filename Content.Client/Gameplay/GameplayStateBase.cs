@@ -1,3 +1,4 @@
+using Content.Client._WG.View3D; // WOLFGATE(View3D)
 using System.Linq;
 using System.Numerics;
 using Content.Client._WG.Input; // WOLFGATE(Input)
@@ -163,6 +164,14 @@ namespace Content.Client.Gameplay
 
             if (eye == null)
                 return Array.Empty<EntityUid>();
+
+            // WOLFGATE(View3D) START: the 3D view knows what it drew under the mouse
+            if (_eyeManager.MainViewport is IView3DPickSource source
+                && source.TryGetPicked(this, coordinates, eye, ignoreInteractionTransparency, out var picked))
+            {
+                return picked;
+            }
+            // WOLFGATE END
 
             // Find all the entities intersecting our click
             var spriteTree = _entityManager.EntitySysManager.GetEntitySystem<SpriteTreeSystem>();

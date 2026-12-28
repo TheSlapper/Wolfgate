@@ -1,0 +1,151 @@
+preset raw;
+
+// The KIND numbers are the ones in Content.Client/_WG/View3D/View3DMesh.cs. Change both together.
+const highp float KIND_SOLID = 1.0;
+const highp float KIND_GLASS = 2.0;
+const highp float KIND_SHAPE = 3.0;
+const highp float KIND_CARD = 4.0;
+const highp float KIND_FADED = 5.0;
+const highp float KIND_BLOCK = 6.25;
+const highp float KIND_LIT = 7.0;
+const highp float KIND_SOFT_GLOW = 8.0;
+const highp float KIND_RIM = 10.0;
+const highp float FADE_SPAN = 0.9;
+const highp float SAME_KIND = 0.2;
+const highp float BETWEEN_KINDS = 0.5;
+const highp float HOLE_BELOW_ALPHA = 0.5;
+const highp float GLASS_ABOVE_ALPHA = 0.02;
+const highp float UNLIT_BELOW = 0.004;
+const highp float FULL_BRIGHT_BELOW = -900.0;
+const highp float NO_SEE_THROUGH = 0.999;
+const highp float OUTLINE_OPACITY = 0.9;
+const highp float OUTLINE_SHADE = 0.01;
+
+uniform sampler2D lightTex;
+uniform sampler2D glowTex;
+uniform highp vec2 seeAt;
+uniform highp vec2 seeSize;
+uniform highp vec3 seeView;
+uniform highp float seePlane;
+uniform highp float seeOpacity;
+uniform highp float seeDot;
+uniform highp float seeFullShare;
+uniform highp float seeUpperFloor;
+
+varying highp vec3 vUvW;
+varying highp vec4 vData;
+varying highp vec2 vPixel;
+
+highp float bayer2(highp vec2 a)
+{
+    a = floor(a);
+    return fract(a.x / 2.0 + a.y * a.y * 0.75);
+}
+
+highp float bayer4(highp vec2 a)
+{
+    return bayer2(0.5 * a) * 0.25 + bayer2(a);
+}
+
+void vertex()
+{
+    vPixel = VERTEX;
+    VERTEX = apply_mvp(VERTEX);
+    VERTEX_Z = tCoord2.y;
+    vUvW = vec3(tCoord, tCoord2.x);
+    vData = modulate;
+}
+
+void fragment()
+{
+    highp vec2 uv = vUvW.xy / vUvW.z;
+    highp vec4 tex = zTextureSpec(TEXTURE, uv);
+    highp float kind = vData.w;
+    highp float shade = vData.z;
+    highp float alpha = 1.0;
+    bool standing = kind > KIND_SHAPE - BETWEEN_KINDS;
+    bool ownFloor = kind < KIND_SOLID - BETWEEN_KINDS;
+    bool block = abs(kind - KIND_BLOCK) < SAME_KIND;
+    bool rim = kind > KIND_RIM - BETWEEN_KINDS;
+    bool soft = !rim && kind > KIND_SOFT_GLOW - BETWEEN_KINDS;
+    highp vec4 glow = kind > KIND_CARD - BETWEEN_KINDS ? zTextureSpec(glowTex, uv) : vec4(0.0);
+
+    if (soft)
+    {
+        if (tex.a >= HOLE_BELOW_ALPHA || glow.a < GLASS_ABOVE_ALPHA)
+            discard;
+
+        alpha = glow.a * clamp((kind - KIND_SOFT_GLOW) / FADE_SPAN, 0.0, 1.0);
+    }
+    else if (rim)
+    {
+        if (tex.a >= HOLE_BELOW_ALPHA || tex.a < GLASS_ABOVE_ALPHA)
+            discard;
+
+        alpha = tex.a;
+    }
+    else if (standing)
+    {
+        if (tex.a < HOLE_BELOW_ALPHA)
+            discard;
+
+        if (kind > KIND_FADED - BETWEEN_KINDS)
+            alpha = clamp((kind - KIND_FADED) / FADE_SPAN, 0.0, 1.0);
+    }
+    else if (kind > KIND_GLASS - BETWEEN_KINDS)
+    {
+        if (tex.a >= HOLE_BELOW_ALPHA || tex.a < GLASS_ABOVE_ALPHA)
+            discard;
+
+        alpha = tex.a;
+    }
+    else if (tex.a < HOLE_BELOW_ALPHA)
+    {
+        highp vec4 seen = texture2D(lightTex, uv);
+        if (ownFloor && vData.x > FULL_BRIGHT_BELOW && max(seen.r, max(seen.g, seen.b)) < UNLIT_BELOW)
+            tex = vec4(0.0, 0.0, 0.0, 1.0);
+        else
+            discard;
+    }
+
+    if (!soft && !rim && !block && seeOpacity < NO_SEE_THROUGH && (kind > KIND_SOLID - BETWEEN_KINDS || seeUpperFloor > 0.5))
+    {
+        highp float along = (seeView.x + seeView.y * (seeView.z - vPixel.y)) / vUvW.z;
+        if (along < seePlane)
+        {
+            highp float keep = mix(seeOpacity, 1.0, smoothstep(seeFullShare, 1.0, length((vPixel - seeAt) / seeSize)));
+            if (bayer4(vPixel / max(seeDot, 1.0)) >= keep)
+                discard;
+        }
+    }
+
+    highp vec3 light = ownFloor || vData.x < FULL_BRIGHT_BELOW ? vec3(1.0) : texture2D(lightTex, vData.xy).rgb;
+    if (standing && max(light.r, max(light.g, light.b)) < UNLIT_BELOW)
+        discard;
+
+    highp vec3 lit = tex.rgb * light * shade;
+    if (soft)
+    {
+        lit = glow.rgb / glow.a;
+    }
+    else if (rim && shade < OUTLINE_SHADE)
+    {
+        // The sheet holds the game's outline faint and washed out, so its colour is brought back to full strength.
+        highp float most = max(tex.r, max(tex.g, tex.b));
+        highp float least = min(tex.r, min(tex.g, tex.b));
+        lit = most - least > GLASS_ABOVE_ALPHA
+            ? (tex.rgb - least) / (most - least)
+            : tex.rgb / max(most, GLASS_ABOVE_ALPHA);
+        alpha = OUTLINE_OPACITY;
+    }
+    else if (!rim && kind > KIND_LIT - BETWEEN_KINDS)
+    {
+        lit = tex.rgb;
+    }
+    else if (kind > KIND_CARD - BETWEEN_KINDS)
+    {
+        lit = lit * (1.0 - glow.a) + glow.rgb;
+    }
+
+    COLOR = vec4(lit, alpha);
+}
