@@ -198,7 +198,8 @@ public sealed partial class MobMotiveSystem
         if (mob.Comp.Profile.Refuses[(int) MobRefusal.Cuffed] != MobRefusalResponse.BreakFree
             || !_mobState.IsAlive(mob) || HasComp<ActiveDoAfterComponent>(mob)
             || _pullableQuery.TryComp(mob, out var pullable) && pullable.BeingPulled
-            && _physicsQuery.TryComp(mob, out var body) && body.LinearVelocity.LengthSquared() > DraggedSpeed * DraggedSpeed)
+            && _physicsQuery.TryComp(mob, out var body)
+            && body.LinearVelocity.LengthSquared() > DraggedSpeed * DraggedSpeed)
             return;
 
         if (now >= mob.Comp.BreakoutUntil)

@@ -379,12 +379,16 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
     /// <summary>Hurt past which a crewman is not called to carry another in.</summary>
     private const float HandHurt = 0.5f;
 
-    /// <summary>Bodies no hand could take in, such as with no free bed, and until when they are not asked about again.</summary>
+    /// <summary>
+    /// Bodies no hand could take in, such as with no free bed, and until when they are not asked about again.
+    /// </summary>
     private readonly Dictionary<EntityUid, TimeSpan> _handSkip = new();
 
     private static readonly TimeSpan HandSkip = TimeSpan.FromSeconds(10);
 
-    /// <summary>A longer pause than this between two looks at a patient is time out of care, which the hopeless clock skips.</summary>
+    /// <summary>
+    /// A longer pause than this between two looks at a patient is time out of care, which the hopeless clock skips.
+    /// </summary>
     private static readonly TimeSpan CareGap = TimeSpan.FromSeconds(2);
 
     /// <summary>What the medics have done for a patient lately, or null when nothing is on record.</summary>
@@ -483,7 +487,9 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
         Release(medic);
     }
 
-    /// <summary>Whether the patient is out of reach where the medic's walk arrived, as behind a table or a window.</summary>
+    /// <summary>
+    /// Whether the patient is out of reach where the medic's walk arrived, as behind a table or a window.
+    /// </summary>
     private bool OutOfReach(Entity<WGCrewMedicComponent> medic, EntityUid patient)
     {
         if (_interaction.InRangeUnobstructed(medic.Owner, patient, Reach))
@@ -494,7 +500,8 @@ public sealed partial class WGCrewMedicSystem : EntitySystem, IMobJob
 
         if (++medic.Comp.OutOfReach >= OutOfReachLimit)
         {
-            _numob.TraceNote(medic, "medic", $"patient {GetNetEntity(patient).Id} out of reach {OutOfReachLimit} times, given up");
+            _numob.TraceNote(medic, "medic",
+                $"patient {GetNetEntity(patient).Id} out of reach {OutOfReachLimit} times, given up");
             GiveUp(medic, patient);
         }
         return true;

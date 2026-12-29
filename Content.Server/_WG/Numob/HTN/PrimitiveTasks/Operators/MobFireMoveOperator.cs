@@ -141,7 +141,9 @@ public sealed partial class MobFireMoveOperator : MobOperator, IHtnConditionalSh
             blackboard.Remove<EntityCoordinates>(TargetKey);
     }
 
-    /// <summary>Stops firing. Combat mode stays on while <paramref name="leave"/> is off, as each toggle is networked.</summary>
+    /// <summary>
+    /// Stops firing. Combat mode stays on while <paramref name="leave"/> is off, as each toggle is networked.
+    /// </summary>
     private void StopFiring(EntityUid owner, NPCBlackboard blackboard, bool leave)
     {
         if (blackboard.TryGetValue<bool>(NoRotateKey, out var added, _entManager) && added)

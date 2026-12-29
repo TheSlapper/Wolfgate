@@ -65,14 +65,17 @@ public sealed partial class WGCrewWorkSystem
 
     private static readonly Vector2i[] OutsideSides = { new(1, 0), new(-1, 0), new(0, 1), new(0, -1) };
 
-    /// <summary>Ship speed, in m/s, above which nobody goes out on the hull: a ship under way leaves them behind.</summary>
+    /// <summary>
+    /// Ship speed, in m/s, above which nobody goes out on the hull: a ship under way leaves them behind.
+    /// </summary>
     private const float UnderWaySpeed = 2f;
 
     /// <summary>Whether the spot on the grid has no floor left.</summary>
     private bool Floorless(EntityUid grid, EntityCoordinates at)
     {
         return TryComp<MapGridComponent>(grid, out var map)
-               && (!_maps.TryGetTileRef(grid, map, _maps.TileIndicesFor(grid, map, at), out var tile) || tile.Tile.IsEmpty);
+               && (!_maps.TryGetTileRef(grid, map, _maps.TileIndicesFor(grid, map, at), out var tile)
+                   || tile.Tile.IsEmpty);
     }
 
     /// <summary>Whether the ship is moving too fast for a hand to work outside it.</summary>
@@ -114,7 +117,9 @@ public sealed partial class WGCrewWorkSystem
         return false;
     }
 
-    /// <summary>Whether the hand can walk aboard to a tile in reach of the break. True while the rooms are unread.</summary>
+    /// <summary>
+    /// Whether the hand can walk aboard to a tile in reach of the break. True while the rooms are unread.
+    /// </summary>
     private bool WalkableAboard(EntityUid mob, EntityUid grid, EntityCoordinates hole)
     {
         if (Transform(mob).GridUid != grid || !TryComp<MapGridComponent>(grid, out var map))
@@ -154,7 +159,10 @@ public sealed partial class WGCrewWorkSystem
     private const float OutsideThrust = 120f;
     private const float ReturnThrust = 60f;
 
-    /// <summary>Whether a hand can't go outside now: a fight, no way to move in space, too little gas for it, or a ship under way.</summary>
+    /// <summary>
+    /// Whether a hand can't go outside now: a fight, no way to move in space, too little gas for it, or a ship under
+    /// way.
+    /// </summary>
     private bool CantGoOutside(EntityUid mob, EntityUid grid, bool fighting)
     {
         return fighting || UnderWay(grid) || _pilots.Travels(grid) || !_numob.CanMoveInSpace(mob)

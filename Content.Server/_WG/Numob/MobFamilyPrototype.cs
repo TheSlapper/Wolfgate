@@ -60,7 +60,9 @@ public sealed partial class MobFamilyPrototype : IPrototype
     [DataField]
     public List<ProtoId<MobTraitPrototype>> Without = new();
 
-    /// <summary>What members want (<see cref="MobMotivePrototype"/>), merged in order. None means they want everything.</summary>
+    /// <summary>
+    /// What members want (<see cref="MobMotivePrototype"/>), merged in order. None means they want everything.
+    /// </summary>
     [DataField]
     public List<ProtoId<MobMotivePrototype>> Motives = new();
 

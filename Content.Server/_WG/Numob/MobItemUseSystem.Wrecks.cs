@@ -18,7 +18,8 @@ public sealed partial class MobItemUseSystem
     /// <summary>The first item in a storage, or in a box in it, that passes the check.</summary>
     public EntityUid? FindStored(EntityUid storage, Func<EntityUid, bool> check, int depth = SearchDepth)
     {
-        if (depth <= 0 || HasComp<GunComponent>(storage) || !TryComp<ContainerManagerComponent>(storage, out var manager))
+        if (depth <= 0 || HasComp<GunComponent>(storage)
+            || !TryComp<ContainerManagerComponent>(storage, out var manager))
             return null;
 
         foreach (var container in _container.GetAllContainers(storage, manager))

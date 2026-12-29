@@ -79,7 +79,9 @@ public sealed partial class WGCrewNumobSystem : EntitySystem
                           || args.ForAir && (ent.Comp.VoidKit != null || HasComp<WGCrewSuitUpComponent>(ent));
     }
 
-    /// <summary>Keeps a fit pilot or gunner at its console, and a hand on a vital rebuild, under another ship's fire.</summary>
+    /// <summary>
+    /// Keeps a fit pilot or gunner at its console, and a hand on a vital rebuild, under another ship's fire.
+    /// </summary>
     private void OnBravesGunfire(Entity<WGCrewComponent> ent, ref MobBravesGunfireEvent args)
     {
         args.Braves |= ent.Comp.Duty is WGCrewDuties.Pilot or WGCrewDuties.Gunnery && !Relieved(ent)

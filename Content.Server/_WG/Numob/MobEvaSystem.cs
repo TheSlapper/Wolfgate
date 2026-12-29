@@ -391,7 +391,9 @@ public sealed partial class MobEvaSystem : EntitySystem
         SwapTo(ent, replacement);
     }
 
-    /// <summary>Puts a mob about to walk into bad air on a tank it carries. True when its internals work only now.</summary>
+    /// <summary>
+    /// Puts a mob about to walk into bad air on a tank it carries. True when its internals work only now.
+    /// </summary>
     public bool BreatheFromTank(EntityUid mob)
     {
         if (!HasComp<RespiratorComponent>(mob) || _internals.AreInternalsWorking(mob))

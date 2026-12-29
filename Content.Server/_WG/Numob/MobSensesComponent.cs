@@ -28,7 +28,9 @@ public sealed partial class MobSensesComponent : Component
     [DataField]
     public float VisionRange;
 
-    /// <summary>How far the mob can see an attacker that hit it within <see cref="ThreatMemory"/>, if past its vision.</summary>
+    /// <summary>
+    /// How far the mob can see an attacker that hit it within <see cref="ThreatMemory"/>, if past its vision.
+    /// </summary>
     [DataField]
     public float ThreatSightRange;
 
@@ -527,7 +529,9 @@ public sealed partial class MobSensesComponent : Component
     [DataField]
     public float StickWeight = 0.25f;
 
-    /// <summary>Score taken off a hostile the mob found no way to, such as one behind glass, within the memory.</summary>
+    /// <summary>
+    /// Score taken off a hostile the mob found no way to, such as one behind glass, within the memory.
+    /// </summary>
     [DataField]
     public float UnreachableWeight = 1f;
 

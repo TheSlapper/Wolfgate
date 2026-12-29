@@ -15,7 +15,9 @@ public sealed partial class MobItemUseComponent : Component
     [DataField]
     public float SearchRange = 6f;
 
-    /// <summary>Reagent groups the mob eats and drinks for refreshment. An item with any other reagent is left.</summary>
+    /// <summary>
+    /// Reagent groups the mob eats and drinks for refreshment. An item with any other reagent is left.
+    /// </summary>
     [DataField]
     public HashSet<string> RefreshmentGroups = new() { "Drinks", "Foods" };
 

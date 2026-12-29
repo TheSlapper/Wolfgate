@@ -72,8 +72,8 @@ public sealed partial class WGNpcUnitSystem : EntitySystem
     }
 
     /// <summary>
-    /// Spawns one unit. The config must have passed <see cref="Check"/>. <paramref name="unfit"/> gets the names of gear
-    /// its body couldn't wear or carry.
+    /// Spawns one unit. The config must have passed <see cref="Check"/>. <paramref name="unfit"/> gets the names of
+    /// gear its body couldn't wear or carry.
     /// </summary>
     public EntityUid? Spawn(WGNpcUnitConfig config, ProtoId<WGNpcUnitPrototype>? preset, EntityCoordinates coordinates,
         Angle rotation, List<string>? unfit = null)
@@ -94,7 +94,8 @@ public sealed partial class WGNpcUnitSystem : EntitySystem
             EnsureComp<MobRulesComponent>(uid).Engagement = (MobEngagement) config.Engagement;
 
         if (config.Outfits.Count > 0)
-            EnsureComp<LoadoutComponent>(uid).StartingGear = new List<ProtoId<StartingGearPrototype>> { _random.Pick(config.Outfits) };
+            EnsureComp<LoadoutComponent>(uid).StartingGear =
+                new List<ProtoId<StartingGearPrototype>> { _random.Pick(config.Outfits) };
 
         EntityManager.InitializeAndStartEntity(uid);
         _transform.SetLocalRotation(uid, rotation);
@@ -121,7 +122,8 @@ public sealed partial class WGNpcUnitSystem : EntitySystem
 
         if (unit.Tuning.Speed is { } speed && TryComp<MovementSpeedModifierComponent>(uid, out var move))
         {
-            _speed.ChangeBaseSpeed(uid, move.BaseWalkSpeed * speed, move.BaseSprintSpeed * speed, move.Acceleration, move);
+            _speed.ChangeBaseSpeed(uid, move.BaseWalkSpeed * speed, move.BaseSprintSpeed * speed,
+                move.Acceleration, move);
             _speed.RefreshMovementSpeedModifiers(uid, move);
         }
 

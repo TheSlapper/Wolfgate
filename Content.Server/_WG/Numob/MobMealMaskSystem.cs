@@ -12,8 +12,8 @@ using Robust.Shared.Timing;
 namespace Content.Server._WG.Numob;
 
 /// <summary>
-/// Pulls a mob's mask down and opens its suit's own helmet when it eats or drinks off internals, and closes them a while
-/// after its last bite.
+/// Pulls a mob's mask down and opens its suit's own helmet when it eats or drinks off internals, and closes them a
+/// while after its last bite.
 /// </summary>
 public sealed partial class MobMealMaskSystem : EntitySystem
 {
@@ -61,7 +61,10 @@ public sealed partial class MobMealMaskSystem : EntitySystem
             _down[worn.Value] = _timing.CurTime + ent.Comp.MealMaskTime;
     }
 
-    /// <summary>Whether headgear the mob keeps on covers its mouth: a helmet it can't open here, or a mask it breathes from or can't pull down.</summary>
+    /// <summary>
+    /// Whether headgear the mob keeps on covers its mouth: a helmet it can't open here, or a mask it breathes from or
+    /// can't pull down.
+    /// </summary>
     public bool MouthCovered(EntityUid mob)
     {
         if (HelmetCovers(mob) && !MayOpenHelmet(mob))

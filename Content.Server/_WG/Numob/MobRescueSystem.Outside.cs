@@ -58,7 +58,9 @@ public sealed partial class MobRescueSystem
         return true;
     }
 
-    /// <summary>Whether the ally has to be fetched from outside: stranded adrift, or down on a wreck or adrift.</summary>
+    /// <summary>
+    /// Whether the ally has to be fetched from outside: stranded adrift, or down on a wreck or adrift.
+    /// </summary>
     private bool NeedsFetching(EntityUid mob, EntityUid body)
     {
         return !Alongside(mob, body) && (_motives.NeedsFetching(body) || _wrecks.LeftOutside(mob, body));

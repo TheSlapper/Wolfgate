@@ -902,7 +902,11 @@ public sealed partial class MobSensesSystem
                 break;
 
             rays++;
-            _passSight[hostile] = sight with { Checked = true, Visible = SightRay(uid, hostile, own, sight.Position, now) };
+            _passSight[hostile] = sight with
+            {
+                Checked = true,
+                Visible = SightRay(uid, hostile, own, sight.Position, now),
+            };
         }
     }
 }

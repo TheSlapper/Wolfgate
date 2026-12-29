@@ -67,7 +67,9 @@ public enum WGCrewMedicRank : byte
     /// autodoc for anyone who needs surgery and clones the dead on the ship's genetic records.</summary>
     Surgeon,
 
-    /// <summary>A crewman with no medic role, called when no medic is free. Carries patients to a bed and gives CPR.</summary>
+    /// <summary>
+    /// A crewman with no medic role, called when no medic is free. Carries patients to a bed and gives CPR.
+    /// </summary>
     Hand,
 }
 

@@ -45,13 +45,13 @@ update.
 
 ## Combat
 
-Gun questions (has a gun, clear shot, firing band, distance) are `MobCombatSystem`'s. `MobAimSystem` counts bursts
-and paces semi-auto fire on `MobFiredEvent` so a refused shot costs no trigger delay. The `Aims` trait gives
-ordinary humanoids 4 to 7 shots per burst with independently rolled pauses of 0.15 to 0.3 seconds. Crew use their
-effective skill. A mob waits out its reaction once per target, before its first shot, and longer when the player's
-screen doesn't show it (`offScreenDelay`). It keeps firing at a hostile it sees while its next plan is worked out
-(`MobAimSystem.KeepFiring`). Only the last ammunition reserve shortens bursts to their minimum. A squad member holding its
-cover asks for no advance until the hold runs out.
+Gun questions (has a gun, clear shot, firing band, distance) are `MobCombatSystem`'s. `MobAimSystem` counts bursts and
+paces semi-auto fire on `MobFiredEvent` so a refused shot costs no trigger delay. The `Aims` trait gives ordinary
+humanoids 4 to 7 shots per burst with independently rolled pauses of 0.15 to 0.3 seconds. Crew use their effective
+skill. A mob waits out its reaction once per target, before its first shot, and longer when the player's screen doesn't
+show it (`offScreenDelay`). It keeps firing at a hostile it sees while its next plan is worked out
+(`MobAimSystem.KeepFiring`). Only the last ammunition reserve shortens bursts to their minimum. A squad member holding
+its cover asks for no advance until the hold runs out.
 
 Fauna projectile abilities, such as a puker's long shot, go through `FaunaShotAttemptEvent`
 (`Content.Server/_WG/Fauna`), which numob cancels when an ally is in the line.
@@ -122,8 +122,9 @@ can do. Each motive gives:
 `MobWantsPrecondition` gates an HTN branch on an act, or on it being worth more than another (`over`), and
 `MobMotiveSystem.Worth` is the same check from C#. Of food and drink the mob sees to the one worth more first: the
 weight times how far the need is from met. Job scores take the weight of the need a job serves. A weight of 0 turns the
-acts for a need off, such as looting with `Loot` or treating and carrying allies with `Allies`. `Health`
-decides when the mob goes to buy medicine. What it carries it uses on any wound. Patrol and EVA don't ask motives. Between other acts the order of the tree's branches stands, whatever the weights.
+acts for a need off, such as looting with `Loot` or treating and carrying allies with `Allies`. `Health` decides when
+the mob goes to buy medicine. What it carries it uses on any wound. Patrol and EVA don't ask motives. Between other acts
+the order of the tree's branches stands, whatever the weights.
 
 A mob with a purpose leaves the hull only for a reason (adrift, an outside job, a hostile or an ally out there,
 `MobOutsideReasonEvent`). Cut off from its home it heads back. With its home grid destroyed it takes the nearest
@@ -176,11 +177,12 @@ alternatives costs fewer dictionary copies.
 
 ## Credits
 
-TheSlapper's [Wolfgate #1072 update](https://github.com/VanguardControl/Wolfgate/pull/1072/commits/3b3e223db3d4d83f378a1d59b15a100d9d25b685)
-adds the arena revision, specialist families, aid, supply searches, routines, combat changes and diagnostics.
-TheSlapper's follow-up commits [08f8004](https://github.com/VanguardControl/Wolfgate/commit/08f8004c4684b3119980133a5437b74dc1403e9f)
-and [63c55ce](https://github.com/VanguardControl/Wolfgate/commit/63c55ceb234241876c691e89bd6fbb45e9a203f2)
-add crew relief at the shuttle console, mob needs and pathfinding changes. Both updates are AGPL-3.0 and add no art or audio.
+TheSlapper's [Wolfgate #1072
+update](https://github.com/VanguardControl/Wolfgate/pull/1072/commits/3b3e223db3d4d83f378a1d59b15a100d9d25b685) adds the
+arena revision, specialist families, aid, supply searches, routines, combat changes and diagnostics. TheSlapper's
+follow-up commits [08f8004](https://github.com/VanguardControl/Wolfgate/commit/08f8004c4684b3119980133a5437b74dc1403e9f)
+and [63c55ce](https://github.com/VanguardControl/Wolfgate/commit/63c55ceb234241876c691e89bd6fbb45e9a203f2) add crew
+relief at the shuttle console, mob needs and pathfinding changes. Both updates are AGPL-3.0 and add no art or audio.
 
 Ported from the `numob` branch of Wayfarer (wayfarer-14) by TheSlapper. The branch was never published, so it has no
 source commit or PR. Code AGPL-3.0, no assets.

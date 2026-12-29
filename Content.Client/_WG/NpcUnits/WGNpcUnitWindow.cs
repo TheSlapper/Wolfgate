@@ -283,7 +283,8 @@ public sealed partial class WGNpcUnitWindow : DefaultWindow
         _status.SetMessage(FormattedMessage.FromUnformatted(text), isError ? _skin.Danger : null);
     }
 
-    private static string Text(string key, params (string, object)[] args) => Loc.GetString($"wg-npc-units-{key}", args);
+    private static string Text(string key, params (string, object)[] args) =>
+        Loc.GetString($"wg-npc-units-{key}", args);
 
     private static BoxContainer Column(int gap = 8)
     {
@@ -296,7 +297,8 @@ public sealed partial class WGNpcUnitWindow : DefaultWindow
     {
         var page = Column();
         page.Margin = new Thickness(10);
-        tabs.AddChild(new ScrollContainer { HScrollEnabled = false, ReserveScrollbarSpace = true, Children = { page } });
+        tabs.AddChild(new ScrollContainer { HScrollEnabled = false, ReserveScrollbarSpace = true,
+            Children = { page } });
         tabs.SetTabTitle(tabs.ChildCount - 1, Text(key));
         return page;
     }

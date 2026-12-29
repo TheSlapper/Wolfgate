@@ -68,7 +68,9 @@ public sealed partial class MobAimSystem
         return true;
     }
 
-    /// <summary>Stops the mobs whose new plan doesn't fire, that lost their hostile or that got no plan in time.</summary>
+    /// <summary>
+    /// Stops the mobs whose new plan doesn't fire, that lost their hostile or that got no plan in time.
+    /// </summary>
     private void UpdateFiringOn(TimeSpan now)
     {
         for (var i = _firingOn.Count - 1; i >= 0; i--)

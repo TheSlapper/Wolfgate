@@ -20,7 +20,9 @@ public sealed partial class WGNpcUnitWindow
 {
     [Dependency] private IComponentFactory _factory = default!;
 
-    /// <summary>Melee weapons that do less than this in a hit are left out of the weapon list, as nearly any item can hit.</summary>
+    /// <summary>
+    /// Melee weapons that do less than this in a hit are left out of the weapon list, as nearly any item can hit.
+    /// </summary>
     private const float LeastMelee = 9f;
 
     private readonly LineEdit _name = new();
@@ -90,7 +92,9 @@ public sealed partial class WGNpcUnitWindow
     private void BuildGear(BoxContainer page)
     {
         var used = _proto.EnumeratePrototypes<WGNpcUnitPrototype>().SelectMany(unit => unit.Config.Outfits)
-            .Concat(_proto.EnumeratePrototypes<WGCrewProfilePrototype>().SelectMany(profile => profile.Loadouts.Values).SelectMany(pool => pool))
+            .Concat(_proto.EnumeratePrototypes<WGCrewProfilePrototype>()
+                .SelectMany(profile => profile.Loadouts.Values)
+                .SelectMany(pool => pool))
             .Select(id => id.Id).ToHashSet();
         // Outfits made for NPCs come first in the long list.
         var outfits = _proto.EnumeratePrototypes<StartingGearPrototype>()
@@ -111,10 +115,12 @@ public sealed partial class WGNpcUnitWindow
                 continue;
 
             if (proto.TryComp<GunComponent>(out _, _factory)
-                || proto.TryComp<MeleeWeaponComponent>(out var melee, _factory) && melee.Damage.GetTotal() >= LeastMelee)
+                || proto.TryComp<MeleeWeaponComponent>(out var melee, _factory)
+                    && melee.Damage.GetTotal() >= LeastMelee)
                 weapons.Add((proto.ID, Named(proto)));
 
-            if (proto.TryComp<ClothingComponent>(out var clothing, _factory) && clothing.Slots.HasFlag(SlotFlags.OUTERCLOTHING))
+            if (proto.TryComp<ClothingComponent>(out var clothing, _factory)
+                && clothing.Slots.HasFlag(SlotFlags.OUTERCLOTHING))
                 suits.Add((proto.ID, Named(proto)));
         }
 
@@ -204,14 +210,18 @@ public sealed partial class WGNpcUnitWindow
     /// <summary>Shows the level's own numbers in the fields left empty.</summary>
     private void ShowLevel()
     {
-        var level = _proto.EnumeratePrototypes<WGNpcUnitLevelPrototype>().FirstOrDefault(level => level.Skill == _config.Skill);
+        var level = _proto.EnumeratePrototypes<WGNpcUnitLevelPrototype>()
+            .FirstOrDefault(level => level.Skill == _config.Skill);
         foreach (var (field, edit) in _numbers)
         {
-            edit.PlaceHolder = level == null ? string.Empty : field.Get(level.Tuning)?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+            edit.PlaceHolder = level == null ? string.Empty
+                : field.Get(level.Tuning)?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
         }
     }
 
-    /// <summary>Reads the number fields into the config. False, with a message, when one is no number or out of bounds.</summary>
+    /// <summary>
+    /// Reads the number fields into the config. False, with a message, when one is no number or out of bounds.
+    /// </summary>
     private bool ReadNumbers()
     {
         foreach (var (field, edit) in _numbers)
@@ -277,7 +287,8 @@ public sealed partial class WGNpcUnitWindow
         _proto.TryIndex(_config.Faction, out var own);
         foreach (var (faction, _, choice) in _standings)
         {
-            choice.SetItemText(choice.GetIdx((int) Standing.Default), Text("standing-default", ("standing", Text(DefaultStanding(own, faction)))));
+            choice.SetItemText(choice.GetIdx((int) Standing.Default),
+                Text("standing-default", ("standing", Text(DefaultStanding(own, faction)))));
             var standing = _config.Hostile.Contains(faction.ID) ? Standing.Hostile
                 : _config.Friendly.Contains(faction.ID) ? Standing.Friendly : Standing.Default;
             choice.TrySelectId((int) standing);
@@ -321,7 +332,8 @@ public sealed partial class WGNpcUnitWindow
         public readonly OptionButton Button = new() { Filterable = true };
         private readonly List<string?> _ids = new();
 
-        public Picker(string? none, IEnumerable<(string Id, string Name)> choices, Action<string?> picked, bool sort = true)
+        public Picker(string? none, IEnumerable<(string Id, string Name)> choices, Action<string?> picked,
+            bool sort = true)
         {
             if (none != null)
                 Add(null, none);

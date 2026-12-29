@@ -121,7 +121,9 @@ public sealed partial class MobMotiveSystem : EntitySystem
         }
     }
 
-    /// <summary>Whether the act is worth it to the mob. Starting needs the need below want, going on below enough.</summary>
+    /// <summary>
+    /// Whether the act is worth it to the mob. Starting needs the need below want, going on below enough.
+    /// </summary>
     public MobWorth Worth(EntityUid mob, MobAct act, bool starting = true)
     {
         var band = ActBands[(int) act];
@@ -131,7 +133,9 @@ public sealed partial class MobMotiveSystem : EntitySystem
         return ActValues[(int) act] is { } value ? Worth(mob, value, band, starting) : new MobWorth(band, 1f);
     }
 
-    /// <summary>The need each job serves, by job name, for <see cref="JobWeight"/>. A job not listed serves none.</summary>
+    /// <summary>
+    /// The need each job serves, by job name, for <see cref="JobWeight"/>. A job not listed serves none.
+    /// </summary>
     private static readonly Dictionary<string, MobValue> JobValues = new()
     {
         { "Rescue", MobValue.Allies },
@@ -141,7 +145,9 @@ public sealed partial class MobMotiveSystem : EntitySystem
         { "Grab", MobValue.Loot },
     };
 
-    /// <summary>The weight of the need the job serves, or 1 for a job that serves none or a mob without motives.</summary>
+    /// <summary>
+    /// The weight of the need the job serves, or 1 for a job that serves none or a mob without motives.
+    /// </summary>
     public float JobWeight(EntityUid mob, string job)
     {
         return JobValues.TryGetValue(job, out var value) && _query.TryComp(mob, out var motive)

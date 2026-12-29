@@ -102,7 +102,9 @@ public sealed partial class MobEvaGearSystem : EntitySystem
             _jetpack.SetEnabled(pack, jetpack, false, ent);
     }
 
-    /// <summary>Whether the mob wears a jetpack with gas left, switched on or not, so it can cross open space.</summary>
+    /// <summary>
+    /// Whether the mob wears a jetpack with gas left, switched on or not, so it can cross open space.
+    /// </summary>
     public bool HasJetpack(Entity<MobEvaGearComponent?> ent)
     {
         return Resolve(ent, ref ent.Comp, false) && Find(ent, ent.Comp, MobEvaPiece.Jetpack) is { } pack
@@ -110,7 +112,9 @@ public sealed partial class MobEvaGearSystem : EntitySystem
                    || tank.Air.TotalMoles >= jetpack.MoleUsage);
     }
 
-    /// <summary>For how many more seconds the mob can fly on its jetpack's gas. Infinite for one that needs none.</summary>
+    /// <summary>
+    /// For how many more seconds the mob can fly on its jetpack's gas. Infinite for one that needs none.
+    /// </summary>
     public float ThrustLeft(Entity<MobEvaGearComponent?> ent)
     {
         if (!Resolve(ent, ref ent.Comp, false) || Find(ent, ent.Comp, MobEvaPiece.Jetpack) is not { } pack
@@ -323,7 +327,9 @@ public sealed partial class MobEvaGearSystem : EntitySystem
             comp.AheadUntil = _timing.CurTime + TimeSpan.FromSeconds(comp.AheadTime);
     }
 
-    /// <summary>Whether air it can't breathe is what last stopped the mob's walk, within the last few seconds.</summary>
+    /// <summary>
+    /// Whether air it can't breathe is what last stopped the mob's walk, within the last few seconds.
+    /// </summary>
     public bool StoppedForAir(EntityUid uid)
     {
         return _airStops.TryGetValue(uid, out var at) && _timing.CurTime - at < AirStopRecent;
@@ -1011,7 +1017,9 @@ public sealed partial class MobEvaGearSystem : EntitySystem
         }
     }
 
-    /// <summary>On a deck with no gravity, puts on the magboots the mob carries and stows the shoes they replace.</summary>
+    /// <summary>
+    /// On a deck with no gravity, puts on the magboots the mob carries and stows the shoes they replace.
+    /// </summary>
     private void WearCarriedMagboots(Entity<MobEvaGearComponent> ent, TransformComponent xform)
     {
         var (uid, comp) = ent;

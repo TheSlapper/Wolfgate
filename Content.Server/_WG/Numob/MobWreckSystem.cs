@@ -174,7 +174,9 @@ public sealed partial class MobWreckSystem : EntitySystem
         list.Add(uid);
     }
 
-    /// <summary>Broken-off pieces and knocked-out ships within the range of the home's hull. Who is aboard is not checked.</summary>
+    /// <summary>
+    /// Broken-off pieces and knocked-out ships within the range of the home's hull. Who is aboard is not checked.
+    /// </summary>
     private List<EntityUid> Near(Entity<MapGridComponent> home, float range)
     {
         var now = _timing.CurTime;
@@ -206,7 +208,9 @@ public sealed partial class MobWreckSystem : EntitySystem
         return (local - Vector2.Clamp(local, bounds.BottomLeft, bounds.TopRight)).LengthSquared() <= range * range;
     }
 
-    /// <summary>Whether the mob, hurt or not, is awake and fit to cross open space by itself, so nobody has to carry it.</summary>
+    /// <summary>
+    /// Whether the mob, hurt or not, is awake and fit to cross open space by itself, so nobody has to carry it.
+    /// </summary>
     public bool CrossesAlone(EntityUid mob)
     {
         return !TerminatingOrDeleted(mob) && _mobState.IsAlive(mob) && !_ai.IsRestrained(mob) && _ai.CanMoveInSpace(mob)

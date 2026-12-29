@@ -9,8 +9,10 @@ namespace Content.Server._WG.Numob;
 /// <summary>Range lookups shared for a few ticks between searches of the same circle.</summary>
 public sealed partial class NumobSystem
 {
-    private readonly Dictionary<(MapId Map, Vector2 Centre, float Radius), List<Entity<ItemComponent>>> _looseItems = new();
-    private readonly Dictionary<(MapId Map, Vector2 Centre, float Radius), List<Entity<MobStateComponent>>> _bodiesNear = new();
+    private readonly Dictionary<(MapId Map, Vector2 Centre, float Radius),
+        List<Entity<ItemComponent>>> _looseItems = new();
+    private readonly Dictionary<(MapId Map, Vector2 Centre, float Radius),
+        List<Entity<MobStateComponent>>> _bodiesNear = new();
     private readonly Stack<List<Entity<ItemComponent>>> _spareItemLists = new();
     private readonly Stack<List<Entity<MobStateComponent>>> _spareBodyLists = new();
     private readonly HashSet<Entity<ItemComponent>> _itemScratch = new();
@@ -22,16 +24,22 @@ public sealed partial class NumobSystem
     private readonly HashSet<Entity<MobStateComponent>> _wideBodyScratch = new();
     private GameTick _lookupTick;
 
-    /// <summary>Radius past which a lookup gets its own set, as clearing a set costs by the size it once grew to.</summary>
+    /// <summary>
+    /// Radius past which a lookup gets its own set, as clearing a set costs by the size it once grew to.
+    /// </summary>
     private const float WideLookup = 16f;
 
-    /// <summary>Ticks a lookup is shared for. Callers check stale entries, so an old list only misses new items.</summary>
+    /// <summary>
+    /// Ticks a lookup is shared for. Callers check stale entries, so an old list only misses new items.
+    /// </summary>
     private const uint LookupTicks = 8;
 
     /// <summary>Side of the squares that searches around a mob share, in metres.</summary>
     private const float AroundCell = 4f;
 
-    /// <summary>Half a square's diagonal, added to the radius so a lookup from the square's centre covers every mob in it.</summary>
+    /// <summary>
+    /// Half a square's diagonal, added to the radius so a lookup from the square's centre covers every mob in it.
+    /// </summary>
     private const float AroundSlack = AroundCell * 0.7072f;
 
     /// <summary>Items in the circle that are in no container. Don't change the list, and skip stale entries.</summary>
@@ -45,7 +53,8 @@ public sealed partial class NumobSystem
     public List<Entity<ItemComponent>> LooseItemsAround(MapCoordinates at, float radius)
     {
         ResetLookupCache();
-        var cell = new Vector2(MathF.Floor(at.X / AroundCell) + 0.5f, MathF.Floor(at.Y / AroundCell) + 0.5f) * AroundCell;
+        var cell = new Vector2(MathF.Floor(at.X / AroundCell) + 0.5f,
+            MathF.Floor(at.Y / AroundCell) + 0.5f) * AroundCell;
         if (_aroundSeen.Add((at.MapId, cell, radius)))
             return LooseItemsIn(at, radius);
 

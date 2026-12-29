@@ -781,10 +781,12 @@ public sealed partial class MobTacticsSystem
         cover.HoldUntil = now + cover.HoldTime;
     }
 
-    /// <summary>Whether the mob holds the cover it took.</summary>
+    /// <summary>Whether the mob holds the cover it took. It doesn't against a hostile that has run off.</summary>
     public bool HoldsCover(EntityUid uid)
     {
-        if (!TryComp<MobCoverComponent>(uid, out var cover))
+        if (!TryComp<MobCoverComponent>(uid, out var cover)
+            || TryComp<MobSensesComponent>(uid, out var senses)
+            && senses is { Hostile: not null, HostileVisible: false } && senses.HostileDistance > cover.HoldRange)
             return false;
 
         var xform = Transform(uid);

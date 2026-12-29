@@ -7,7 +7,9 @@ using Robust.Shared.Map.Components;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>Trips outside, one leg at a time: off a hull, across open space, into another hull and home again.</summary>
+/// <summary>
+/// Trips outside, one leg at a time: off a hull, across open space, into another hull and home again.
+/// </summary>
 public sealed partial class MobNavigationSystem
 {
     [Dependency] private MobDoorSystem _doors = default!;
@@ -29,7 +31,9 @@ public sealed partial class MobNavigationSystem
     /// <summary>How near the end of a leg in the open the mob stops.</summary>
     private const float LegReach = 0.5f;
 
-    /// <summary>How near the middle of a narrow gap in a hull a leg into it ends, so the mob is off the floor.</summary>
+    /// <summary>
+    /// How near the middle of a narrow gap in a hull a leg into it ends, so the mob is off the floor.
+    /// </summary>
     private const float GapReach = 0.2f;
 
     /// <summary>Most tiles searched for a way out of a wreck.</summary>
@@ -52,7 +56,8 @@ public sealed partial class MobNavigationSystem
     /// The opening of a broken hull nearest a spot in it on foot: the last floor tile and the open space beside it.
     /// False when walls shut the spot in.
     /// </summary>
-    public bool TryWayIn(EntityUid grid, EntityCoordinates spot, out EntityCoordinates outside, out EntityCoordinates inside)
+    public bool TryWayIn(EntityUid grid, EntityCoordinates spot, out EntityCoordinates outside,
+        out EntityCoordinates inside)
     {
         outside = default;
         inside = default;
@@ -127,12 +132,15 @@ public sealed partial class MobNavigationSystem
         return false;
     }
 
-    /// <summary>The floor nearest a mob that hangs in a hole in a hull's floor, to climb back onto. Null when it isn't in one.</summary>
+    /// <summary>
+    /// The floor nearest a mob that hangs in a hole in a hull's floor, to climb back onto. Null when it isn't in one.
+    /// </summary>
     public EntityCoordinates? OutOfHole(EntityUid mob)
     {
         var at = _transform.GetMapCoordinates(mob);
         _beside.Clear();
-        _maps.FindGridsIntersecting(at.MapId, Box2.CenteredAround(at.Position, Vector2.One), ref _beside, approx: true, includeMap: false);
+        _maps.FindGridsIntersecting(at.MapId, Box2.CenteredAround(at.Position, Vector2.One), ref _beside, approx: true,
+            includeMap: false);
         foreach (var hull in _beside)
         {
             var cell = _maps.TileIndicesFor(hull.Owner, hull.Comp, at);
@@ -147,7 +155,8 @@ public sealed partial class MobNavigationSystem
                 foreach (var side in Sides)
                 {
                     var edge = part + side;
-                    if (!Filled(hull.Owner, hull.Comp, edge) || _turf.IsTileBlocked(hull.Owner, edge, CollisionGroup.MobMask, hull.Comp))
+                    if (!Filled(hull.Owner, hull.Comp, edge)
+                        || _turf.IsTileBlocked(hull.Owner, edge, CollisionGroup.MobMask, hull.Comp))
                         continue;
 
                     var floor = _maps.GridTileToLocal(hull.Owner, hull.Comp, edge);
@@ -174,7 +183,8 @@ public sealed partial class MobNavigationSystem
 
         var at = _transform.GetMapCoordinates(mob);
         _beside.Clear();
-        _maps.FindGridsIntersecting(at.MapId, Box2.CenteredAround(at.Position, Vector2.One), ref _beside, approx: true, includeMap: false);
+        _maps.FindGridsIntersecting(at.MapId, Box2.CenteredAround(at.Position, Vector2.One), ref _beside, approx: true,
+            includeMap: false);
         foreach (var hull in _beside)
         {
             if (Filled(hull.Owner, hull.Comp, _maps.TileIndicesFor(hull.Owner, hull.Comp, at)))
@@ -204,14 +214,16 @@ public sealed partial class MobNavigationSystem
     /// The next leg of a trip from the mob's home to something in open space or on another grid.
     /// <paramref name="range"/> is how near the leg ends, <paramref name="reach"/> for the last one.
     /// </summary>
-    public EntityCoordinates LegOut(EntityUid mob, EntityUid? home, EntityCoordinates target, float reach, out float range)
+    public EntityCoordinates LegOut(EntityUid mob, EntityUid? home, EntityCoordinates target, float reach,
+        out float range)
     {
         range = reach;
         var xform = Transform(mob);
         var there = _transform.GetGrid(target);
         if (!_ai.IsAdrift(mob) && xform.GridUid is { } grid)
         {
-            var walks = there is { } on && (grid == on ? on != home : TryNextGrid(grid, on, out var next) && next == on);
+            var walks = there is { } on
+                && (grid == on ? on != home : TryNextGrid(grid, on, out var next) && next == on);
             return walks ? target : LegOff(mob, grid, target, reach, out range);
         }
 
@@ -277,14 +289,18 @@ public sealed partial class MobNavigationSystem
         return inside;
     }
 
-    /// <summary>The way round a hull right beside the mob, other than the two it already goes round, that is between it and a point. Null: none is.</summary>
-    private EntityCoordinates? RoundOthers(EntityUid mob, EntityUid? home, EntityCoordinates outside, EntityUid? wreck = null)
+    /// <summary>
+    /// The way round a hull right beside the mob, other than the two it already goes round, that is between it and a
+    /// point. Null: none is.
+    /// </summary>
+    private EntityCoordinates? RoundOthers(EntityUid mob, EntityUid? home, EntityCoordinates outside,
+        EntityUid? wreck = null)
     {
         var at = _transform.GetMapCoordinates(mob);
         var direct = InOpenSpace(outside);
         _beside.Clear();
-        _maps.FindGridsIntersecting(at.MapId, Box2.CenteredAround(at.Position, new Vector2(BesideRange * 2f)), ref _beside,
-            approx: true, includeMap: false);
+        _maps.FindGridsIntersecting(at.MapId, Box2.CenteredAround(at.Position, new Vector2(BesideRange * 2f)),
+            ref _beside, approx: true, includeMap: false);
         foreach (var hull in _beside)
         {
             if (hull.Owner == home || hull.Owner == wreck)
@@ -298,7 +314,9 @@ public sealed partial class MobNavigationSystem
         return null;
     }
 
-    /// <summary>The next leg off another hull through the hole or airlock nearest on foot. Null when walls shut the mob in.</summary>
+    /// <summary>
+    /// The next leg off another hull through the hole or airlock nearest on foot. Null when walls shut the mob in.
+    /// </summary>
     private EntityCoordinates? LegOutOnFoot(EntityUid mob, EntityUid grid, out float range)
     {
         range = LegReach;
@@ -320,11 +338,11 @@ public sealed partial class MobNavigationSystem
     }
 
     /// <summary>
-    /// A point some tiles straight out past an opening. In a gap with more hull across from it, the gap itself, or a mob
-    /// would only cross from one side to the other.
+    /// A point some tiles straight out past an opening. In a gap with more hull across from it, the gap itself, or a
+    /// mob would only cross from one side to the other.
     /// </summary>
-    private EntityCoordinates PastOpening(EntityUid grid, MapGridComponent map, EntityCoordinates inside, EntityCoordinates outside,
-        float tiles, ref float range)
+    private EntityCoordinates PastOpening(EntityUid grid, MapGridComponent map, EntityCoordinates inside,
+        EntityCoordinates outside, float tiles, ref float range)
     {
         var way = outside.Position - inside.Position;
         for (var i = 1; i <= tiles; i++)
@@ -339,8 +357,11 @@ public sealed partial class MobNavigationSystem
         return InOpenSpace(outside.Offset(way * tiles));
     }
 
-    /// <summary>The next leg off a hull: to its airlock, or to an opening where it has none, then out past it.</summary>
-    private EntityCoordinates LegOff(EntityUid mob, EntityUid grid, EntityCoordinates target, float reach, out float range)
+    /// <summary>
+    /// The next leg off a hull: to its airlock, or to an opening where it has none, then out past it.
+    /// </summary>
+    private EntityCoordinates LegOff(EntityUid mob, EntityUid grid, EntityCoordinates target, float reach,
+        out float range)
     {
         range = LegReach;
         var here = Transform(mob).Coordinates;
@@ -368,7 +389,10 @@ public sealed partial class MobNavigationSystem
         return target;
     }
 
-    /// <summary>Across open space to a point beside another hull: round the mob's home first, then pieces adrift, then that hull.</summary>
+    /// <summary>
+    /// Across open space to a point beside another hull: round the mob's home first, then pieces adrift, then that
+    /// hull.
+    /// </summary>
     private EntityCoordinates LegAcross(EntityUid mob, EntityUid? home, EntityUid wreck, EntityCoordinates outside)
     {
         var direct = InOpenSpace(outside);

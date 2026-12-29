@@ -1073,7 +1073,8 @@ public sealed partial class WGCrewFireSystem : EntitySystem, IMobJob
                     {
                         var off = (_maps.GridTileToLocal(job.Grid, hull, job.Tile).Position
                                    - _transform.WithEntityId(Transform(mob).Coordinates, job.Grid).Position).Length();
-                        _numob.TraceNote(mob, TraceKind, $"tile {job.Tile} unreachable {failure}, stopped {off:0.0} m off, "
+                        _numob.TraceNote(mob, TraceKind,
+                            $"tile {job.Tile} unreachable {failure}, stopped {off:0.0} m off, "
                             + $"spray reach {job.StandRange:0.0}, next");
                     }
                     Retarget(mob, job, comp);

@@ -214,8 +214,8 @@ public abstract partial class MobPointOperator : MobOperator
             && !TransformSystem.InRange(own, open, HullEntryReach))
             target = open;
         else if (TransformSystem.GetGrid(home) is { } homeGrid
-            && Navigation.TryHullInside(homeGrid, TransformSystem.GetWorldPosition(owner), out var door, out var outside,
-                out var inside))
+            && Navigation.TryHullInside(homeGrid, TransformSystem.GetWorldPosition(owner), out var door,
+                out var outside, out var inside))
         {
             var near = TransformSystem.InRange(own, outside, HullEntryReach);
             target = near ? inside : Navigation.OpenSpaceStep(owner, homeGrid, outside, HullEntryReach + 0.1f);

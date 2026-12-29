@@ -20,7 +20,9 @@ public sealed partial class NumobComponent : Component
     /// <summary>Earliest next protest, including after a player drops and grabs this captive again.</summary>
     public TimeSpan NextProtest;
 
-    /// <summary>Melee damage per second the mob deals to what it smashes, read by path costs off the main thread.</summary>
+    /// <summary>
+    /// Melee damage per second the mob deals to what it smashes, read by path costs off the main thread.
+    /// </summary>
     [ViewVariables]
     public float SmashRate;
 
@@ -79,7 +81,9 @@ public sealed partial class NumobComponent : Component
     public HTNPlanJob? SeenJob;
     public HTNPlan? SeenPlan;
 
-    /// <summary>Planning attempts in a row that left the mob with no plan. Each doubles its wait for the next.</summary>
+    /// <summary>
+    /// Planning attempts in a row that left the mob with no plan. Each doubles its wait for the next.
+    /// </summary>
     [ViewVariables]
     public int EmptyPlans;
 
@@ -103,7 +107,9 @@ public sealed partial class NumobComponent : Component
     [ViewVariables]
     public bool? OriginalNavInteract;
 
-    /// <summary>Whether numob set NavClimb for vaulting. <see cref="OriginalNavClimb"/> is put back when it stops.</summary>
+    /// <summary>
+    /// Whether numob set NavClimb for vaulting. <see cref="OriginalNavClimb"/> is put back when it stops.
+    /// </summary>
     [ViewVariables]
     public bool NavClimbSet;
 

@@ -17,8 +17,8 @@ namespace Content.Server._WG.NpcCrew.Systems;
 
 /// <summary>
 /// Dresses a ship crewman in its profile's ship kit (<see cref="WGCrewShipKitPrototype"/>) after its loadout: belt,
-/// bag on the back, full jetpack in suit storage, air tank in a pocket, a light in the other. Only empty slots are filled; a weapon on its
-/// back goes to its hands so the bag can go on, and nothing it wears is deleted.
+/// bag on the back, full jetpack in suit storage, air tank in a pocket, a light in the other. Only empty slots are
+/// filled; a weapon on its back goes to its hands so the bag can go on, and nothing it wears is deleted.
 /// </summary>
 public sealed partial class WGCrewShipKitSystem : EntitySystem
 {
@@ -153,7 +153,9 @@ public sealed partial class WGCrewShipKitSystem : EntitySystem
                && _storage.Insert(bag.Value, item, out _, storageComp: storage, playSound: false);
     }
 
-    /// <summary>Whether the bag on its back already holds one of the prototype, so a second dressing adds none.</summary>
+    /// <summary>
+    /// Whether the bag on its back already holds one of the prototype, so a second dressing adds none.
+    /// </summary>
     private bool InBag(EntityUid mob, EntProtoId proto)
     {
         if (!_inventory.TryGetSlotEntity(mob, "back", out var bag) || !TryComp<StorageComponent>(bag, out var storage))

@@ -13,7 +13,9 @@ public sealed partial class WGNpcUnitSystem
     private const string SuitSlot = "outerClothing";
     private const string HeadSlot = "head";
 
-    /// <summary>Where a weapon goes, in order, as <see cref="WGNpcUnitSystem.Kit"/>'s traits draw from these slots.</summary>
+    /// <summary>
+    /// Where a weapon goes, in order, as <see cref="WGNpcUnitSystem.Kit"/>'s traits draw from these slots.
+    /// </summary>
     private static readonly string[] WeaponSlots = { "back", "suitstorage", "belt" };
 
     private static readonly string[] SidearmSlots = { "pocket2", "pocket1", "belt", "suitstorage" };
@@ -69,7 +71,8 @@ public sealed partial class WGNpcUnitSystem
         }
 
         _inventory.TryEquip(uid, suit, SuitSlot, silent: true, force: true);
-        if (stored is { } item && Exists(item) && !_inventory.TryEquip(uid, item, "suitstorage", silent: true) && !Pack(uid, item))
+        if (stored is { } item && Exists(item) && !_inventory.TryEquip(uid, item, "suitstorage", silent: true)
+            && !Pack(uid, item))
             Del(item);
     }
 
@@ -101,7 +104,8 @@ public sealed partial class WGNpcUnitSystem
         var guns = carried.Where(HasComp<GunComponent>).ToList();
         foreach (var item in carried)
         {
-            if (!guns.Contains(item) && HasComp<ItemComponent>(item) && guns.Any(gun => _mobInventory.TakesAmmo(gun, item)))
+            if (!guns.Contains(item) && HasComp<ItemComponent>(item)
+                && guns.Any(gun => _mobInventory.TakesAmmo(gun, item)))
                 Del(item);
         }
 
@@ -121,7 +125,8 @@ public sealed partial class WGNpcUnitSystem
         if (takesAmmo)
             _mobInventory.LoadEmpty(weapon, ammo);
 
-        if (!Wear(uid, weapon, slots) && !_hands.TryPickupAnyHand(uid, weapon, false, animate: false) && !Pack(uid, weapon))
+        if (!Wear(uid, weapon, slots) && !_hands.TryPickupAnyHand(uid, weapon, false, animate: false)
+            && !Pack(uid, weapon))
         {
             unfit?.Add(Name(weapon));
             Del(weapon);

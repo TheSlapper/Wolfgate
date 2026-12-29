@@ -20,7 +20,9 @@ public sealed partial class WGNpcUnitPrototype : IPrototype
     [DataField(required: true)]
     public WGNpcUnitConfig Config = new();
 
-    /// <summary>Numob traits (<c>mobTrait</c>) it gets on top of the family's. Server prototypes, so named as text.</summary>
+    /// <summary>
+    /// Numob traits (<c>mobTrait</c>) it gets on top of the family's. Server prototypes, so named as text.
+    /// </summary>
     [DataField]
     public List<string> Traits = new();
 

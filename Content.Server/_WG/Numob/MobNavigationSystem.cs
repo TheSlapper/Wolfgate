@@ -175,8 +175,8 @@ public sealed partial class MobNavigationSystem : EntitySystem
     /// hull) and the open tile just outside it. One that can't open is only taken when none can. False when the grid
     /// has none.
     /// </summary>
-    public bool TryHullEntry(EntityUid grid, Vector2 nearWorld, out EntityCoordinates door, out EntityCoordinates outside,
-        bool mustOpen = false)
+    public bool TryHullEntry(EntityUid grid, Vector2 nearWorld, out EntityCoordinates door,
+        out EntityCoordinates outside, bool mustOpen = false)
     {
         door = default;
         outside = default;
@@ -217,7 +217,8 @@ public sealed partial class MobNavigationSystem : EntitySystem
         if (CompOrNull<DoorComponent>(port)?.State == DoorState.Open)
             return true;
 
-        return CompOrNull<DoorBoltComponent>(port)?.BoltsDown != true && CompOrNull<AirlockComponent>(port)?.Powered != false;
+        return CompOrNull<DoorBoltComponent>(port)?.BoltsDown != true
+            && CompOrNull<AirlockComponent>(port)?.Powered != false;
     }
 
     /// <summary>The open tile beside a spot on the edge of a hull. False when it has floor all round.</summary>
@@ -252,7 +253,8 @@ public sealed partial class MobNavigationSystem : EntitySystem
         foreach (var dock in docks)
         {
             if (!TerminatingOrDeleted(dock) && CompOrNull<DockingComponent>(dock)?.DockedWith == null
-                && Transform(dock).GridUid == grid && TryBeyond(grid, map, Transform(dock).Coordinates, out var outside))
+                && Transform(dock).GridUid == grid
+                && TryBeyond(grid, map, Transform(dock).Coordinates, out var outside))
                 into.Add((dock, outside));
         }
     }
@@ -316,7 +318,8 @@ public sealed partial class MobNavigationSystem : EntitySystem
     /// in the way, else the farthest point it can see on a way round the hull over empty tiles.
     /// <paramref name="least"/> has to be more than how near the end of a step the mob stops, or it stays where it is.
     /// </summary>
-    public EntityCoordinates OpenSpaceStep(EntityUid mob, EntityUid grid, EntityCoordinates target, float least = StepLeast)
+    public EntityCoordinates OpenSpaceStep(EntityUid mob, EntityUid grid, EntityCoordinates target,
+        float least = StepLeast)
     {
         var direct = InOpenSpace(target);
         if (!TryComp<MapGridComponent>(grid, out var map))
@@ -358,7 +361,8 @@ public sealed partial class MobNavigationSystem : EntitySystem
                 if (next.X < min.X || next.Y < min.Y || next.X > max.X || next.Y > max.Y || _roundFrom.ContainsKey(next)
                     || Solid(grid, map, next)
                     || step.X != 0 && step.Y != 0
-                    && (Solid(grid, map, cell + new Vector2i(step.X, 0)) || Solid(grid, map, cell + new Vector2i(0, step.Y))))
+                    && (Solid(grid, map, cell + new Vector2i(step.X, 0))
+                        || Solid(grid, map, cell + new Vector2i(0, step.Y))))
                     continue;
 
                 _roundFrom[next] = cell;
@@ -453,7 +457,9 @@ public sealed partial class MobNavigationSystem : EntitySystem
         return true;
     }
 
-    /// <summary>Hulls docked to the one being gone round, each with the transform from that hull's space to its own.</summary>
+    /// <summary>
+    /// Hulls docked to the one being gone round, each with the transform from that hull's space to its own.
+    /// </summary>
     private readonly List<(EntityUid Grid, MapGridComponent Map, Matrix3x2 From)> _docked = new();
 
     /// <summary>The box round the hull and every hull in <see cref="_docked"/>, in the hull's own space.</summary>
@@ -470,7 +476,8 @@ public sealed partial class MobNavigationSystem : EntitySystem
         foreach (var dock in docks)
         {
             if (TerminatingOrDeleted(dock) || CompOrNull<DockingComponent>(dock)?.DockedWith is not { } port
-                || Transform(port).GridUid is not { } other || other == grid || !TryComp<MapGridComponent>(other, out var map))
+                || Transform(port).GridUid is not { } other || other == grid
+                || !TryComp<MapGridComponent>(other, out var map))
                 continue;
 
             var known = false;

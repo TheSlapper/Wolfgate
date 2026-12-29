@@ -6,7 +6,9 @@ namespace Content.Server._WG.Numob;
 
 public sealed partial class NumobSystem
 {
-    /// <summary>Lets the pathfinder climb while the mob has <see cref="MobVaultComponent"/> and pulls nothing.</summary>
+    /// <summary>
+    /// Lets the pathfinder climb while the mob has <see cref="MobVaultComponent"/> and pulls nothing.
+    /// </summary>
     private void SyncVault(Entity<NumobComponent> ent, HTNComponent htn)
     {
         if (!HasComp<MobVaultComponent>(ent))

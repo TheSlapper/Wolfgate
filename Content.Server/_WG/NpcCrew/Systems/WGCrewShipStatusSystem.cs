@@ -57,7 +57,9 @@ public sealed partial class WGCrewShipStatusSystem : EntitySystem
     private readonly Stack<List<EntityUid>> _spareGunLists = new();
     private TimeSpan _gunIndexUntil;
 
-    /// <summary>The ship weapons on a grid, from an index rebuilt every few seconds. One may be deleted since.</summary>
+    /// <summary>
+    /// The ship weapons on a grid, from an index rebuilt every few seconds. One may be deleted since.
+    /// </summary>
     public IReadOnlyList<EntityUid> GunsOn(EntityUid grid)
     {
         var now = _timing.CurTime;

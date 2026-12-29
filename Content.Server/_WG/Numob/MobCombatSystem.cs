@@ -175,7 +175,9 @@ public sealed partial class MobCombatSystem : EntitySystem
         return _inventory.IsEmpty(gun);
     }
 
-    /// <summary>Switches the mob's gun to full auto, as a player does with the gun's fire mode verb, when it has it.</summary>
+    /// <summary>
+    /// Switches the mob's gun to full auto, as a player does with the gun's fire mode verb, when it has it.
+    /// </summary>
     public void SelectFullAuto(EntityUid uid)
     {
         if (!_gun.TryGetGun(uid, out var gun) || (gun.Comp.AvailableModes & SelectiveFire.FullAuto) == 0)

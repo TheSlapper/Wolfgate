@@ -122,7 +122,9 @@ public sealed partial class WGCrewSystem : EntitySystem
         InitializePanic();
     }
 
-    /// <summary>The grid a crewman serves: its post's grid, null once that is gone, or the grid it stands on without a post.</summary>
+    /// <summary>
+    /// The grid a crewman serves: its post's grid, null once that is gone, or the grid it stands on without a post.
+    /// </summary>
     public EntityUid? HomeGrid(EntityUid uid, WGCrewComponent? crew = null)
     {
         if (!Resolve(uid, ref crew, false))

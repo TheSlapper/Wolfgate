@@ -72,7 +72,9 @@ public sealed partial class WGCrewReadinessSystem : EntitySystem
             && Readiness(_crew.HomeGrid(uid, crew)) == WGCrewReadiness.Battle;
     }
 
-    /// <summary>Whether it stands at its station with its weapon out: one who fights on sight, with a boarder known.</summary>
+    /// <summary>
+    /// Whether it stands at its station with its weapon out: one who fights on sight, with a boarder known.
+    /// </summary>
     public bool StandsToArms(EntityUid uid)
     {
         return AtStations(uid) && _crew.GetEngagement(uid) == MobEngagement.OnSight

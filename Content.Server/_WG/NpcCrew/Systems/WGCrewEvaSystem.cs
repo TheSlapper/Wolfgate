@@ -121,7 +121,8 @@ public sealed partial class WGCrewEvaSystem : EntitySystem
     public bool HelmetStowed(EntityUid mob)
     {
         if (!_inventory.TryGetSlotEntity(mob, "outerClothing", out var suit)
-            || !TryComp<ToggleableClothingComponent>(suit, out var toggleable) || toggleable.Container is not { } container)
+            || !TryComp<ToggleableClothingComponent>(suit, out var toggleable)
+            || toggleable.Container is not { } container)
             return false;
 
         foreach (var (piece, slot) in toggleable.ClothingUids)
@@ -133,7 +134,9 @@ public sealed partial class WGCrewEvaSystem : EntitySystem
         return false;
     }
 
-    /// <summary>Lowers the worn suit's own helmet with the suit's toggle action. False when it stays on the head.</summary>
+    /// <summary>
+    /// Lowers the worn suit's own helmet with the suit's toggle action. False when it stays on the head.
+    /// </summary>
     public bool LowerSuitHelmet(EntityUid mob)
     {
         if (!_inventory.TryGetSlotEntity(mob, "head", out var head)

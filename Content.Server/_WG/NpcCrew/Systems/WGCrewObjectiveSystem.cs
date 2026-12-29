@@ -103,7 +103,8 @@ public sealed partial class WGCrewObjectiveSystem : EntitySystem
         foreach (var ship in _alerts.GetHostileShips(grid, group))
         {
             var distance = (_transform.GetWorldPosition(ship) - here).LengthSquared();
-            if (distance >= bestDistance || status.ShouldDisengage(grid, ship, range: false) || !Valid(grid, new WGCrewObjective
+            if (distance >= bestDistance || status.ShouldDisengage(grid, ship, range: false)
+                || !Valid(grid, new WGCrewObjective
                 {
                     Kind = WGCrewObjectiveKind.Attack,
                     Target = GetNetEntity(ship),
@@ -257,7 +258,8 @@ public sealed partial class WGCrewObjectiveSystem : EntitySystem
             _helmAway[pilot] = since = now;
 
         var hurt = _crewNumob.Relieved((pilot, crew));
-        // A shuttle console in a fire is one nobody can take, so its pilot keeps the duty rather than each crewman in turn.
+        // A shuttle console in a fire is one nobody can take, so its pilot keeps the duty rather than each crewman in
+        // turn.
         if (!hurt && HelmInHazard(pilot))
         {
             _helmAway[pilot] = now;
@@ -281,7 +283,9 @@ public sealed partial class WGCrewObjectiveSystem : EntitySystem
         return gave;
     }
 
-    /// <summary>Whether the spot its shuttle console is worked from is a hazard to the pilot, as a fire there.</summary>
+    /// <summary>
+    /// Whether the spot its shuttle console is worked from is a hazard to the pilot, as a fire there.
+    /// </summary>
     private bool HelmInHazard(EntityUid pilot)
     {
         if (!_pilots.TryFindHelm(pilot, out var console))
@@ -477,7 +481,8 @@ public sealed partial class WGCrewObjectiveSystem : EntitySystem
                 && EntityManager.System<WGCrewShipStatusSystem>().ShouldDisengage(grid, target, range: false);
             if (targetDisabled && NextFoe(grid, group) is { } another)
             {
-                Log.Info($"crew {group} of {ToPrettyString(grid)}: target disabled, attacks {ToPrettyString(another)} next");
+                Log.Info($"crew {group} of {ToPrettyString(grid)}: target disabled, "
+                    + $"attacks {ToPrettyString(another)} next");
                 item.Target = GetNetEntity(another);
                 state.Started = false;
                 continue;

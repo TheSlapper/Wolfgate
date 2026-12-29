@@ -449,7 +449,8 @@ public sealed partial class MobAidSystem : EntitySystem
         if (dead)
             return comp.Revive && !HasComp<UnrevivableComponent>(ent) && !_rotting.IsRotten(ent)
                    && !(_revival.OwnsRevival(ent) && _revival.GetRefusal(ent)
-                       is WolfmedRevivalSystem.NoBrain or WolfmedRevivalSystem.BrainDead or WolfmedRevivalSystem.BurstChest);
+                       is WolfmedRevivalSystem.NoBrain or WolfmedRevivalSystem.BrainDead
+                       or WolfmedRevivalSystem.BurstChest);
 
         if (ent.Comp.CurrentState == MobState.Critical
             || TryComp<WolfmedConsciousnessComponent>(ent, out var consciousness)
@@ -963,6 +964,8 @@ public sealed partial class MobAidSystem : EntitySystem
     }
 }
 
-/// <summary>Raised on a helper before it looks for a new patient. <see cref="Busy"/> keeps it from taking one.</summary>
+/// <summary>
+/// Raised on a helper before it looks for a new patient. <see cref="Busy"/> keeps it from taking one.
+/// </summary>
 [ByRefEvent]
 public record struct MobAidBusyEvent(bool Busy = false);

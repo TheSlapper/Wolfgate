@@ -1,5 +1,5 @@
-# What every ship crewman starts with on top of his loadout (WGCrewShipKitSystem): a belt, a duffel on his back, a
-# full jetpack in suit storage, his air in the first pocket and a flashlight in the second. Only empty slots are filled.
+# What every ship crewman starts with on top of its loadout (WGCrewShipKitSystem): a belt, a duffel on its back, a
+# full jetpack in suit storage, its air in the first pocket and a flashlight in the second. Only empty slots are filled.
 - type: wgCrewShipKit
   id: WGCrewShipKitDefault
   belt: ClothingBeltUtility

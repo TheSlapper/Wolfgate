@@ -1,6 +1,8 @@
 namespace Content.Server._WG.Numob;
 
-/// <summary>Makes a calm mob swap its gun and its armour for better ones on the floor and on bodies it may loot.</summary>
+/// <summary>
+/// Makes a calm mob swap its gun and its armour for better ones on the floor and on bodies it may loot.
+/// </summary>
 [RegisterComponent, Access(typeof(MobTradeUpSystem))]
 public sealed partial class MobTradeUpComponent : Component
 {

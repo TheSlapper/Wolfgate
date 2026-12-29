@@ -4,7 +4,9 @@ using Robust.Shared.Console;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>Prints a mob's AI readout and decision log. <c>why</c> records its plan choices, <c>net</c> runs the census.</summary>
+/// <summary>
+/// Prints a mob's AI readout and decision log. <c>why</c> records its plan choices, <c>net</c> runs the census.
+/// </summary>
 [AdminCommand(AdminFlags.Debug)]
 public sealed class NumobCommand : LocalizedEntityCommands
 {
@@ -126,7 +128,9 @@ public sealed class NumobCommand : LocalizedEntityCommands
             shell.WriteLine(Loc.GetString("cmd-numob-why-on", ("entity", args[0])));
     }
 
-    /// <summary><c>numob net seconds</c> starts a census of numob network changes. <c>numob net</c> shows the last.</summary>
+    /// <summary>
+    /// <c>numob net seconds</c> starts a census of numob network changes. <c>numob net</c> shows the last.
+    /// </summary>
     private void NetCensus(IConsoleShell shell, string[] args)
     {
         var census = EntityManager.System<NumobNetCensusSystem>();

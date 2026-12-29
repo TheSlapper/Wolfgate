@@ -6,11 +6,15 @@ using Robust.Shared.Physics.Components;
 
 namespace Content.Server._WG.Numob;
 
-/// <summary>Raised on a numob to ask whether it has a reason to be in open space. Set <see cref="Needed"/> if so.</summary>
+/// <summary>
+/// Raised on a numob to ask whether it has a reason to be in open space. Set <see cref="Needed"/> if so.
+/// </summary>
 [ByRefEvent]
 public record struct MobOutsideReasonEvent(bool Needed = false);
 
-/// <summary>Raised on a numob about to go into open space unsuited, so whoever keeps a suit for it can dress it.</summary>
+/// <summary>
+/// Raised on a numob about to go into open space unsuited, so whoever keeps a suit for it can dress it.
+/// </summary>
 [ByRefEvent]
 public record struct MobSuitUpEvent;
 
@@ -46,7 +50,9 @@ public sealed partial class MobMotiveSystem
         _physicsQuery = GetEntityQuery<PhysicsComponent>();
     }
 
-    /// <summary>Whether the mob's paths may cross open space. Worked out in the mob scan, so up to a second late.</summary>
+    /// <summary>
+    /// Whether the mob's paths may cross open space. Worked out in the mob scan, so up to a second late.
+    /// </summary>
     public bool MayGoOutside(EntityUid mob)
     {
         return !_query.TryComp(mob, out var motive) || motive.Profile.Purpose == null || motive.Outside;
@@ -160,7 +166,9 @@ public sealed partial class MobMotiveSystem
             && !HasOutsideReason(mob);
     }
 
-    /// <summary>Makes the nearest grid with a free airlock the mob's new home. A mob aboard a grid shelters there.</summary>
+    /// <summary>
+    /// Makes the nearest grid with a free airlock the mob's new home. A mob aboard a grid shelters there.
+    /// </summary>
     private bool TryShelter(Entity<MobMotiveComponent> mob, MobLeashComponent leash, TimeSpan now)
     {
         var xform = Transform(mob);

@@ -73,7 +73,8 @@ public sealed partial class WGNpcUnitClientSystem : EntitySystem
             _placement.Clear();
     }
 
-    public void RequestSpawn(WGNpcUnitConfig config, ProtoId<WGNpcUnitPrototype>? preset, EntityCoordinates coordinates, Direction direction)
+    public void RequestSpawn(WGNpcUnitConfig config, ProtoId<WGNpcUnitPrototype>? preset, EntityCoordinates coordinates,
+        Direction direction)
     {
         RaiseNetworkEvent(new WGNpcUnitSpawnRequestEvent(config, preset, GetNetCoordinates(coordinates), direction));
     }
@@ -87,7 +88,8 @@ public sealed partial class WGNpcUnitClientSystem : EntitySystem
             profile = profile.WithSpecies(species);
 
         var doll = _ui.GetUIController<LobbyUIController>().LoadProfileEntity(profile, null, false);
-        if (config.Outfits.Count > 0 && _proto.TryIndex(config.Outfits[0], out var outfit) && _inventory.TryGetSlots(doll, out var slots))
+        if (config.Outfits.Count > 0 && _proto.TryIndex(config.Outfits[0], out var outfit)
+            && _inventory.TryGetSlots(doll, out var slots))
         {
             foreach (var slot in slots)
             {
@@ -134,7 +136,9 @@ public sealed partial class WGNpcUnitClientSystem : EntitySystem
     }
 }
 
-/// <summary>Sends a spawn request for every click, or every tile of a line or grid drag, until placement is ended.</summary>
+/// <summary>
+/// Sends a spawn request for every click, or every tile of a line or grid drag, until placement is ended.
+/// </summary>
 public sealed class WGNpcUnitPlacementHijack(
     WGNpcUnitClientSystem system,
     Func<(WGNpcUnitConfig Config, ProtoId<WGNpcUnitPrototype>? Preset)?> unit,

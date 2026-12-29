@@ -1304,11 +1304,13 @@ public sealed partial class NumobSystem : EntitySystem
         open = default;
         var xform = Transform(uid);
         return xform.GridUid is { } grid && TryComp<MapGridComponent>(grid, out var gridComp)
-               && TryNearestOpenSpace((grid, gridComp), _map.CoordinatesToTile(grid, gridComp, xform.Coordinates), range, out open);
+               && TryNearestOpenSpace((grid, gridComp), _map.CoordinatesToTile(grid, gridComp, xform.Coordinates),
+                   range, out open);
     }
 
     /// <summary>The nearest cell of open space to a tile of the grid within the range.</summary>
-    public bool TryNearestOpenSpace(Entity<MapGridComponent> hull, Vector2i origin, int range, out EntityCoordinates open)
+    public bool TryNearestOpenSpace(Entity<MapGridComponent> hull, Vector2i origin, int range,
+        out EntityCoordinates open)
     {
         open = default;
         var (grid, gridComp) = hull;

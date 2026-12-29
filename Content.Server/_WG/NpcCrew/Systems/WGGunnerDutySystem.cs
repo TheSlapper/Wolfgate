@@ -309,7 +309,8 @@ public sealed partial class WGGunnerDutySystem : EntitySystem, IWGCrewConsoleDut
         var lost = !_npcCombat.CanNpcShoot(uid) ? "can't shoot"
             : !Usable(console, grid, uid) ? _power.IsPowered(console) ? "console not usable" : "console has no power"
             : !ReachesConsole(uid, duty, console, now) ? "out of reach of the console"
-            : htn.Plan is { } plan && !plan.Tasks.Any(task => task.Operator is WGTakeConsoleOperator { Console: WGCrewConsole.Gunnery })
+            : htn.Plan is { } plan && !plan.Tasks.Any(task =>
+                task.Operator is WGTakeConsoleOperator { Console: WGCrewConsole.Gunnery })
                 ? "its plan left the console"
                 : null;
         if (lost != null)

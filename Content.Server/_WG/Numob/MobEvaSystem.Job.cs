@@ -148,7 +148,8 @@ public sealed partial class MobEvaSystem : IMobJob
         {
             // A tank someone picked up, or a supply taken away, is no longer there to walk to.
             if (TerminatingOrDeleted(source) || Transform(source).GridUid == null
-                || eva.Errand == MobEvaStage.Spare && (_container.IsEntityInContainer(source) && SpareHolder(source) == null
+                || eva.Errand == MobEvaStage.Spare
+                    && (_container.IsEntityInContainer(source) && SpareHolder(source) == null
                     || !_errands.Owns(ent, source, MobClaimPurpose.None, eva.ErrandRevision))
                 || eva.Errand == MobEvaStage.Refill && !HasComp<GasCanisterComponent>(source))
                 return false;
@@ -171,7 +172,9 @@ public sealed partial class MobEvaSystem : IMobJob
             EndErrand(ent);
     }
 
-    /// <summary>Sends the mob to the nearest spare tank on its grid, loose or stored. False when there is none.</summary>
+    /// <summary>
+    /// Sends the mob to the nearest spare tank on its grid, loose or stored. False when there is none.
+    /// </summary>
     public bool SeekSpare(EntityUid mob)
     {
         if (!TryComp<MobEvaComponent>(mob, out var eva) || eva.Errand is MobEvaStage.Refill or MobEvaStage.Spare)
@@ -214,7 +217,8 @@ public sealed partial class MobEvaSystem : IMobJob
 
             var squared = (_transform.GetWorldPosition(pointXform) - here).LengthSquared();
             if (squared >= distance
-                || !SafeTile(breath, grid, map, _maps.TileIndicesFor(grid.Owner, grid.Comp, pointXform.Coordinates), 0.1f)
+                || !SafeTile(breath, grid, map,
+                    _maps.TileIndicesFor(grid.Owner, grid.Comp, pointXform.Coordinates), 0.1f)
                 || StoredSpare(mob, eva, point, StoredDepth) is not { } stored)
                 continue;
 

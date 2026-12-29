@@ -79,7 +79,9 @@ public sealed partial class WGCrewTaskBoardSystem : EntitySystem
                && !(TryComp<BuckleComponent>(mob, out var buckle) && HasComp<HealOnBuckleComponent>(buckle.BuckledTo));
     }
 
-    /// <summary>Whether the crewman may take on a patient: enough others aren't already, or nothing else needs it.</summary>
+    /// <summary>
+    /// Whether the crewman may take on a patient: enough others aren't already, or nothing else needs it.
+    /// </summary>
     public bool MayCare(EntityUid mob)
     {
         return !_entries.TryGetValue(mob, out var entry) || entry.Kept == WGCrewTask.Care || !entry.CareFull;
@@ -297,8 +299,8 @@ public sealed partial class WGCrewTaskBoardSystem : EntitySystem
     }
 
     /// <summary>
-    /// Keeps hands for the fallen while the ship also wants mending: as many as are down, up to half the crew that mends.
-    /// Returns how many more could go to them, or null when there is nothing to divide.
+    /// Keeps hands for the fallen while the ship also wants mending: as many as are down, up to half the crew that
+    /// mends. Returns how many more could go to them, or null when there is nothing to divide.
     /// </summary>
     private int? ShareCare(EntityUid grid, List<EntityUid> crew, bool repair, TimeSpan now)
     {
@@ -383,7 +385,8 @@ public sealed partial class WGCrewTaskBoardSystem : EntitySystem
     /// <summary>Whether the crewman is seeing to a crewmate or moving one.</summary>
     private bool Caring(EntityUid mob)
     {
-        return CompOrNull<WGCrewMedicComponent>(mob)?.Patient != null || CompOrNull<MobAidComponent>(mob)?.Patient != null
+        return CompOrNull<WGCrewMedicComponent>(mob)?.Patient != null
+            || CompOrNull<MobAidComponent>(mob)?.Patient != null
                || _rescue.Stage(mob) != MobRescueStage.None;
     }
 

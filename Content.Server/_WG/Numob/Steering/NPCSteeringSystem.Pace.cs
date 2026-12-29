@@ -15,8 +15,8 @@ public sealed partial class NPCSteeringSystem
     private const float HoldMargin = 0.15f;
 
     /// <summary>
-    /// Takes the nodes off a numob's path that the pathfinder has since rebuilt, and heads it for the next good one. True
-    /// when there were any, so it needs a new path.
+    /// Takes the nodes off a numob's path that the pathfinder has since rebuilt, and heads it for the next good one.
+    /// True when there were any, so it needs a new path.
     /// </summary>
     private bool MobDropsStaleNodes(EntityUid uid, NPCSteeringComponent steering, ref EntityCoordinates next)
     {

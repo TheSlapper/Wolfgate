@@ -77,7 +77,8 @@ public sealed partial class MobDoorSystem : EntitySystem
                 continue;
 
             // Quiet: a mob without access tries on every plan, and a denial would flash and sound each time.
-            if (door.State == DoorState.Open || _door.TryOpen(uid, door, IsHomeDoor(mob, uid) ? null : mob, quiet: true))
+            if (door.State == DoorState.Open
+                || _door.TryOpen(uid, door, IsHomeDoor(mob, uid) ? null : mob, quiet: true))
                 return true;
 
             PryDead(mob, (uid, door));

@@ -11,10 +11,14 @@ public sealed partial class WGPilotDutySystem
 {
     [Dependency] private NumobSystem _outsideNumob = default!;
 
-    /// <summary>Share of the slowest outside hand's own top speed in space that its ship holds to, so it catches up.</summary>
+    /// <summary>
+    /// Share of the slowest outside hand's own top speed in space that its ship holds to, so it catches up.
+    /// </summary>
     private const float CatchUpShare = 0.75f;
 
-    /// <summary>Metres from the ship within which it stops for a hand on the way back in, and how long it waits at most.</summary>
+    /// <summary>
+    /// Metres from the ship within which it stops for a hand on the way back in, and how long it waits at most.
+    /// </summary>
     private const float WaitRange = 150f;
     private static readonly TimeSpan WaitTime = TimeSpan.FromMinutes(2);
 
@@ -74,7 +78,8 @@ public sealed partial class WGPilotDutySystem
                 continue;
 
             var speed = move.WeightlessSprintSpeed * CatchUpShare;
-            if (!UnderFire(home, crew.Group) && _transform.InRange(xform.Coordinates, Transform(home).Coordinates, WaitRange))
+            if (!UnderFire(home, crew.Group)
+                && _transform.InRange(xform.Coordinates, Transform(home).Coordinates, WaitRange))
                 _handOut.Add(home);
 
             _crewOutside[home] = _crewOutside.TryGetValue(home, out var slowest) ? MathF.Min(slowest, speed) : speed;

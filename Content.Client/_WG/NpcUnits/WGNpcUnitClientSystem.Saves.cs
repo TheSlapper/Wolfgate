@@ -40,7 +40,8 @@ public sealed partial class WGNpcUnitClientSystem
 
                 var yaml = new YamlStream();
                 yaml.Load(new StringReader(text));
-                var save = _serialization.Read<WGNpcUnitSave>(yaml.Documents[0].RootNode.ToDataNode(), notNullableOverride: true);
+                var save = _serialization.Read<WGNpcUnitSave>(yaml.Documents[0].RootNode.ToDataNode(),
+                    notNullableOverride: true);
                 if (save.Name.Length > 0)
                     saves.Add(save);
             }

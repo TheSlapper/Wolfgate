@@ -179,7 +179,13 @@ public sealed partial class MobCoverComponent : Component
     [DataField]
     public TimeSpan HoldTime = TimeSpan.FromSeconds(8);
 
-    /// <summary>Farthest a fire point may be from held cover, so the mob peeks out and back rather than leaving it.</summary>
+    /// <summary>How far off a hidden hostile may be before the mob leaves its cover to go after it.</summary>
+    [DataField]
+    public float HoldRange = 16f;
+
+    /// <summary>
+    /// Farthest a fire point may be from held cover, so the mob peeks out and back rather than leaving it.
+    /// </summary>
     [DataField]
     public float PeekRange = 1.5f;
 

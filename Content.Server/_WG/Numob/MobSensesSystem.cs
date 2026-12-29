@@ -252,7 +252,9 @@ public sealed partial class MobSensesSystem : EntitySystem
             && SightRay(viewer, target, from, to, _timing.CurTime);
     }
 
-    /// <summary>Whether nothing occludes the line between the two. Kept both ways for <see cref="SightMemory"/>.</summary>
+    /// <summary>
+    /// Whether nothing occludes the line between the two. Kept both ways for <see cref="SightMemory"/>.
+    /// </summary>
     private bool SightRay(EntityUid viewer, EntityUid target, MapCoordinates from, MapCoordinates to, TimeSpan now)
     {
         var key = (viewer, target);

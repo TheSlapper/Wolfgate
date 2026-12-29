@@ -242,7 +242,8 @@ public sealed partial class MobSensesSystem
             if (ally.Owner == uid || ally.Comp.GlanceMax <= 0f || !_ai.IsAlly(uid, ally.Owner))
                 continue;
 
-            if (ally.Comp.LastGlance > TimeSpan.Zero && now - ally.Comp.LastGlance < TimeSpan.FromSeconds(ally.Comp.GlanceMin))
+            if (ally.Comp.LastGlance > TimeSpan.Zero
+                && now - ally.Comp.LastGlance < TimeSpan.FromSeconds(ally.Comp.GlanceMin))
                 continue;
 
             var soon = now + TimeSpan.FromSeconds(_random.NextFloat(ally.Comp.CalloutDelayMin, ally.Comp.CalloutDelayMax));

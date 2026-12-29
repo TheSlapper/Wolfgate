@@ -50,8 +50,10 @@ goes back on, or the plant is fuelled and lit. A burning machine waits for its f
 the fires under power machines, thrusters and consoles first. A burning tile one fire fighter can't reach is left by
 the whole crew for a while, so the next doesn't fetch the extinguisher only to fail the same way. One whose walk to
 the extinguisher gets stuck, or who is made pilot or gunner, lets it go for a crewmate. A shuttle console standing in a
-fire keeps its pilot, rather than a new one named every few seconds whom the fire keeps from it too. A lost machine, thruster or high or medium voltage
-cable is a vital rebuild, and the low voltage cable under the floors is one only while power is out. No stores, and the ship
+fire keeps its pilot, rather than a new one named every few seconds whom the fire keeps from it too. A lost machine,
+thruster or high or medium voltage
+cable is a vital rebuild, and the low voltage cable under the floors is one only while power is out. No stores, and the
+ship
 goes dark; a ship stranded for fuel gets none. A fighter whose roles
 leave no room for an engineer tops its own generators up whenever they run low, as long as any of its crew live.
 A persistent ship (a Reaver hub) is stocked to its prototype's `fuelStores` jars and stacks a generator (12 for the
@@ -214,7 +216,8 @@ destroyed snapshot structure or damage to repairable equipment marks the ship, a
 and engineers first, until nothing is left. In a fight only what keeps the ship powered, flying and shooting is
 rebuilt or mended, and the hull waits for the fight to end. A vital rebuild no free hand takes goes to one tending a
 patient, who leaves the patient to the next helper. A hand stopped on its way by air it can't breathe turns its suit
-tank on and goes on, or without a sealed suit leaves the break to one who has it. A marked ship is looked at 3 s after the first hit and then every 5 s, a crew works
+tank on and goes on, or without a sealed suit leaves the break to one who has it. A marked ship is looked at 3 s after
+the first hit and then every 5 s, a crew works
 at most three jobs at once, and a queued work order hands out the jobs instead. One look reads the ship's breaks and
 damaged things once for all its hands. Damaged things come from a list kept as damage lands, and the world's repairables
 are walked only on a ship's first look.
@@ -435,7 +438,8 @@ authorized and always answered as hostile, whatever the ship's command or zone s
 Readiness (`WGCrewReadinessSystem`) follows the ship's PA (ShipPa): general quarters, Code Red or Black is Battle, Code
 Yellow is Alert. At Battle every crewman but the shuttle console and the guns goes to his post and holds there
 (`WGCrewAtStationsPrecondition`, `WGCrewStationsCompound`). With a boarder known aboard, on-sight hands keep their
-weapons out (`WGCrewStationsArmsCompound`, and the auto-holster leaves them be). Patrols stop. Any change of readiness ends breaks,
+weapons out (`WGCrewAtStationsPrecondition` with `arms`, and the auto-holster leaves them be). Patrols stop. Any change
+of readiness ends breaks,
 replans the crew and gets a bark (`stations`, `alert`, `stand-down`).
 
 Breaks run on numob's work board, the one break scheduler. `WGCrewDowntimeSystem` gives roster crew other than the

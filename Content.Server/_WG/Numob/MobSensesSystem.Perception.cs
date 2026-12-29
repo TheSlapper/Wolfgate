@@ -56,7 +56,8 @@ public sealed partial class MobSensesSystem
     private readonly List<Entity<PointLightComponent>> _lights = new();
     private readonly List<EntityUid> _fading = new();
     private readonly HashSet<Entity<MobSensesComponent>> _hearers = new();
-    private readonly Dictionary<(MapId Map, Vector2i Cell, float Radius), List<Entity<MobSensesComponent>>> _hearersAt = new();
+    private readonly Dictionary<(MapId Map, Vector2i Cell, float Radius),
+        List<Entity<MobSensesComponent>>> _hearersAt = new();
     private readonly Stack<List<Entity<MobSensesComponent>>> _spareHearers = new();
     private GameTick _hearersTick;
 
@@ -513,15 +514,20 @@ public sealed partial class MobSensesSystem
     /// <summary>When each target was last seen to leave a jetpack trail.</summary>
     private readonly Dictionary<EntityUid, TimeSpan> _trails = new();
 
-    /// <summary>How long a puff of jetpack exhaust hangs, and how fast its wearer must move to leave one, as clients draw it.</summary>
+    /// <summary>
+    /// How long a puff of jetpack exhaust hangs, and how fast its wearer must move to leave one, as clients draw it.
+    /// </summary>
     private static readonly TimeSpan TrailTime = TimeSpan.FromSeconds(2);
     private const float TrailSpeed = 1f;
 
-    /// <summary>Whether the target flies on a jetpack, or did a moment ago: its glowing trail shows where it is.</summary>
+    /// <summary>
+    /// Whether the target flies on a jetpack, or did a moment ago: its glowing trail shows where it is.
+    /// </summary>
     private bool LeavesTrail(EntityUid target, TimeSpan now)
     {
         if (TryComp<JetpackUserComponent>(target, out var user) && HasComp<ActiveJetpackComponent>(user.Jetpack)
-            && TryComp<PhysicsComponent>(target, out var body) && body.LinearVelocity.LengthSquared() >= TrailSpeed * TrailSpeed)
+            && TryComp<PhysicsComponent>(target, out var body)
+            && body.LinearVelocity.LengthSquared() >= TrailSpeed * TrailSpeed)
         {
             _trails[target] = now;
             return true;

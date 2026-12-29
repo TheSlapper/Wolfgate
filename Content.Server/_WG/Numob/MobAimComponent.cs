@@ -78,15 +78,21 @@ public sealed partial class MobAimComponent : Component
     [DataField]
     public float PointBlankRange;
 
-    /// <summary>Extra seconds before the first shot at a player whose screen doesn't show the mob. Zero is off.</summary>
+    /// <summary>
+    /// Extra seconds before the first shot at a player whose screen doesn't show the mob. Zero is off.
+    /// </summary>
     [DataField]
     public float OffScreenDelay;
 
-    /// <summary>Tiles a player's screen shows to each side and above and below, for <see cref="OffScreenDelay"/>.</summary>
+    /// <summary>
+    /// Tiles a player's screen shows to each side and above and below, for <see cref="OffScreenDelay"/>.
+    /// </summary>
     [DataField]
     public Vector2 ScreenHalf = new(15f, 7.5f);
 
-    /// <summary>A target lost from the gun for less than this is picked up again without a new reaction delay.</summary>
+    /// <summary>
+    /// A target lost from the gun for less than this is picked up again without a new reaction delay.
+    /// </summary>
     [DataField]
     public TimeSpan ReengageWindow = TimeSpan.FromSeconds(2);
 

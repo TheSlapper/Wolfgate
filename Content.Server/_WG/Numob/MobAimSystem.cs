@@ -390,7 +390,9 @@ public sealed partial class MobAimSystem : EntitySystem
         aim.MissChance = Math.Clamp(miss, 0f, 1f);
     }
 
-    /// <summary>Whether the target is a player whose screen, which turns with their grid, doesn't show the mob.</summary>
+    /// <summary>
+    /// Whether the target is a player whose screen, which turns with their grid, doesn't show the mob.
+    /// </summary>
     private bool OffScreen(Entity<MobAimComponent> ent, EntityUid target)
     {
         if (ent.Comp.OffScreenDelay <= 0f || !HasComp<ActorComponent>(target))

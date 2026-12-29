@@ -150,7 +150,8 @@
     - !type:HTNCompoundTask
       task: WGNumobFindGunCompound
   # Battle stations (WGCrewReadinessSystem): general quarters, Code Red or Black. Chores and breaks wait; everyone
-  # stands at his post, the on-sight hands with weapons out against boarders. The shuttle console and the guns keep their own duty.
+  # stands at its post, the on-sight hands with weapons out against boarders. The shuttle console and the guns keep
+  # their own duty.
   - preconditions:
     - !type:WGCrewAtStationsPrecondition
     tasks:

@@ -34,7 +34,9 @@ public sealed partial class NumobSystem
     private GameTick _indexTick;
     private TimeSpan _indexAt;
 
-    /// <summary>The indexed components that cover everything the whitelist can match, or null when they don't.</summary>
+    /// <summary>
+    /// The indexed components that cover everything the whitelist can match, or null when they don't.
+    /// </summary>
     public string[]? IndexSources(EntityWhitelist whitelist)
     {
         if (_indexSources.TryGetValue(whitelist, out var known))

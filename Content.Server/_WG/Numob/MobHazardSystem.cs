@@ -789,7 +789,8 @@ public sealed partial class MobHazardSystem : EntitySystem
         // Felt through the mob's suit: a suited mob already hurting is not driven off every vacuum tile.
         else if (barotrauma.TakingDamage)
             hurts = _barotrauma.GetFeltLowPressure(mob, barotrauma, air.Pressure) <= Atmospherics.WarningLowPressure
-                    || _barotrauma.GetFeltHighPressure(mob, barotrauma, air.Pressure) >= Atmospherics.WarningHighPressure;
+                    || _barotrauma.GetFeltHighPressure(mob, barotrauma, air.Pressure)
+                    >= Atmospherics.WarningHighPressure;
         // Only a mob in good air avoids bad pressure, or on a vacuum rock every tile would be a hazard.
         else
             hurts = HurtsAt(mob, barotrauma, air.Pressure)

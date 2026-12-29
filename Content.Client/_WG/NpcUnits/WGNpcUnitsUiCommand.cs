@@ -3,7 +3,9 @@ using Robust.Shared.Console;
 
 namespace Content.Client._WG.NpcUnits;
 
-/// <summary>Opens the NPC Units window. Sent by the server's wg_npcunits command, which does the permission check.</summary>
+/// <summary>
+/// Opens the NPC Units window. Sent by the server's wg_npcunits command, which does the permission check.
+/// </summary>
 [AnyCommand]
 public sealed class WGNpcUnitsUiCommand : LocalizedCommands
 {

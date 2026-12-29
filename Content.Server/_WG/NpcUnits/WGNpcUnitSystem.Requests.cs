@@ -52,7 +52,8 @@ public sealed partial class WGNpcUnitSystem
         }
 
         _adminLog.Add(LogType.AdminCommands, LogImpact.Medium,
-            $"{session:player} placed NPC unit {ToPrettyString(uid):entity} of faction {msg.Config.Faction} at {coordinates:coordinates}");
+            $"{session:player} placed NPC unit {ToPrettyString(uid):entity} of faction {msg.Config.Faction} "
+            + $"at {coordinates:coordinates}");
         Reply(session, unfit.Count > 0
             ? Loc.GetString("wg-npc-units-unfit", ("name", Name(uid)), ("items", string.Join(", ", unfit)))
             : Loc.GetString("wg-npc-units-placed", ("name", Name(uid))), unfit.Count > 0);
@@ -63,7 +64,9 @@ public sealed partial class WGNpcUnitSystem
         RaiseNetworkEvent(new WGNpcUnitSpawnResultEvent(message, isError), session);
     }
 
-    /// <summary>Trims and clamps a config from a client. Returns the Fluent ID of what is wrong with it, or null.</summary>
+    /// <summary>
+    /// Trims and clamps a config from a client. Returns the Fluent ID of what is wrong with it, or null.
+    /// </summary>
     public string? Check(WGNpcUnitConfig? config, ProtoId<WGNpcUnitPrototype>? preset)
     {
         const string invalid = "wg-npc-units-invalid";
@@ -76,7 +79,8 @@ public sealed partial class WGNpcUnitSystem
         config.Name = Trim(config.Name, WGNpcUnitLimits.MaxName);
         config.Squad = Trim(config.Squad, WGNpcUnitLimits.MaxSquad);
         config.Spares = Math.Clamp(config.Spares, 0, WGNpcUnitLimits.MaxSpares);
-        if (!Enum.IsDefined(config.Skill) || config.Engagement is not (WGCrewEngagement.OnSight or WGCrewEngagement.WhenAttacked)
+        if (!Enum.IsDefined(config.Skill)
+            || config.Engagement is not (WGCrewEngagement.OnSight or WGCrewEngagement.WhenAttacked)
             || !Known(config.Faction) || !config.Hostile.TrueForAll(Known) || !config.Friendly.TrueForAll(Known)
             || !config.Species.TrueForAll(Known) || !config.Outfits.TrueForAll(Known)
             || preset is { } presetId && !Known(presetId)
@@ -114,7 +118,8 @@ public sealed partial class WGNpcUnitSystem
     private bool IsWeapon(EntProtoId id)
     {
         return TryItem(id, out var proto)
-               && (proto.TryComp<GunComponent>(out _, _factory) || proto.TryComp<MeleeWeaponComponent>(out _, _factory));
+               && (proto.TryComp<GunComponent>(out _, _factory)
+                   || proto.TryComp<MeleeWeaponComponent>(out _, _factory));
     }
 
     private bool IsSuit(EntProtoId id)
@@ -126,6 +131,7 @@ public sealed partial class WGNpcUnitSystem
     private bool TryItem(EntProtoId id, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out EntityPrototype? proto)
     {
         proto = null;
-        return id.Id != null && _proto.TryIndex(id, out proto) && !proto.Abstract && proto.TryComp<ItemComponent>(out _, _factory);
+        return id.Id != null && _proto.TryIndex(id, out proto) && !proto.Abstract
+            && proto.TryComp<ItemComponent>(out _, _factory);
     }
 }

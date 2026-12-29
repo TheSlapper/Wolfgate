@@ -113,7 +113,9 @@ public sealed partial class WGCrewWorkSystem
     /// <summary>Commissioned reactors whose coolant loop is still to be charged: a reactor's pipes only appear on its first tick.</summary>
     private readonly HashSet<EntityUid> _uncharged = new();
 
-    /// <summary>Keeps each crewed ship's power up: engineers tend the plant, and any free hand restores lost power.</summary>
+    /// <summary>
+    /// Keeps each crewed ship's power up: engineers tend the plant, and any free hand restores lost power.
+    /// </summary>
     private void TendPower()
     {
         if (_timing.CurTime >= _nextTrim)
@@ -189,7 +191,8 @@ public sealed partial class WGCrewWorkSystem
         }
 
         var home = crew.Post ?? xform.Coordinates;
-        Assign(uid, new Job(grid, crew.Group, WGCrewObjectiveKind.Resupply, fuel ?? machine, home, null, _timing.CurTime)
+        Assign(uid, new Job(grid, crew.Group, WGCrewObjectiveKind.Resupply, fuel ?? machine, home, null,
+            _timing.CurTime)
         {
             Deliver = machine,
             Returning = fuel == null,

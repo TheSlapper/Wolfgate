@@ -106,7 +106,8 @@ public sealed partial class NumobSystem
         var touches = "";
         foreach (var other in _touching)
         {
-            touches += $" {MetaData(other).EntityPrototype?.ID ?? "grid"} ({GetNetEntity(other)}{(Transform(other).Anchored ? "" : ", loose")})";
+            touches += $" {MetaData(other).EntityPrototype?.ID ?? "grid"} ({GetNetEntity(other)}"
+                + $"{(Transform(other).Anchored ? "" : ", loose")})";
         }
 
         var frame = xform.GridUid ?? _transform.GetGrid(steering.Coordinates);
@@ -116,7 +117,8 @@ public sealed partial class NumobSystem
         var from = frame is { } own
             ? _transform.ToCoordinates(own, _transform.GetMapCoordinates(uid)).Position
             : _transform.GetWorldPosition(uid);
-        return $"adrift {IsAdrift(uid)}, frame {(frame is { } hull ? GetNetEntity(hull) : "map")}, from {from:0.0} to {goal:0.0}, "
+        return $"adrift {IsAdrift(uid)}, frame {(frame is { } hull ? GetNetEntity(hull) : "map")}, "
+               + $"from {from:0.0} to {goal:0.0}, "
                + $"touches{(touches.Length > 0 ? touches : " nothing")}";
     }
 
@@ -131,5 +133,6 @@ public sealed partial class NumobSystem
             + $"pulled by {(puller is { } by ? GetNetEntity(by) : "nobody")}");
     }
 
-    private string Hull(EntityUid? parent) => parent is { } uid && !TerminatingOrDeleted(uid) ? $"{Name(uid)} ({GetNetEntity(uid)})" : "nothing";
+    private string Hull(EntityUid? parent) => parent is { } uid && !TerminatingOrDeleted(uid)
+        ? $"{Name(uid)} ({GetNetEntity(uid)})" : "nothing";
 }

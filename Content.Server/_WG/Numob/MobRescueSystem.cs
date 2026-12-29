@@ -527,7 +527,8 @@ public sealed partial class MobRescueSystem : EntitySystem, IMobJob
             }
 
             // One it has no way to, as from behind shut blast doors, is left to an ally who can get there.
-            if (!fetch && !alongside && (!_ai.IsInsideLeash(ent, xform.GridUid, at, true) || _rooms.NoWay(ent, own, at)))
+            if (!fetch && !alongside && (!_ai.IsInsideLeash(ent, xform.GridUid, at, true)
+                || _rooms.NoWay(ent, own, at)))
                 continue;
 
             // In a fight the ally must lie out of every known hostile's sight, as for aid.
@@ -804,7 +805,8 @@ public sealed partial class MobRescueSystem : EntitySystem, IMobJob
 
     private string Destination(MobRescueComponent comp)
     {
-        return comp.Bed is { } bed && !TerminatingOrDeleted(bed) ? $"bed {GetNetEntity(bed).Id}" : comp.Spot is { } spot ? $"floor {spot.Position}" : "-";
+        return comp.Bed is { } bed && !TerminatingOrDeleted(bed) ? $"bed {GetNetEntity(bed).Id}"
+            : comp.Spot is { } spot ? $"floor {spot.Position}" : "-";
     }
 
     /// <summary>Lets go of the ally and drops the job, and with <paramref name="leave"/> passes it over a while.</summary>

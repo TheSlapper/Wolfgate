@@ -376,7 +376,9 @@ public sealed partial class MobInventorySystem
         return (now - comp.EmptySince).TotalSeconds >= comp.ReloadAnyway || PositionAllowsReload(uid, ammo);
     }
 
-    /// <summary>True when the mob is due an early reload but must reach cover first. False for ammo it must fetch.</summary>
+    /// <summary>
+    /// True when the mob is due an early reload but must reach cover first. False for ammo it must fetch.
+    /// </summary>
     public bool NeedsCoverToReload(EntityUid uid)
     {
         return TryGetHeldGun(uid, out var gun)

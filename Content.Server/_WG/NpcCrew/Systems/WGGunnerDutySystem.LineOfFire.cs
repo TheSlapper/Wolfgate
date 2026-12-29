@@ -20,9 +20,9 @@ namespace Content.Server._WG.NpcCrew.Systems;
 /// Clean shots: a gun holds its fire while a ship that is not hostile to its crew lies between it and its target, a
 /// bystander or a friend, rather than put rounds through it; nor while one lies past the target in the line of a miss,
 /// or near enough the aim point to be caught in the blast. Ships on its own side get a wider berth
-/// (<see cref="WGFireLine"/>), measured afresh each time the guns are laid. Pieces broken off a hostile ship with nobody
-/// alive on them are not spared. Companies with reckless fire in their standing shoot through any stranger in the way,
-/// but not through their own.
+/// (<see cref="WGFireLine"/>), measured afresh each time the guns are laid. Pieces broken off a hostile ship with
+/// nobody alive on them are not spared. Companies with reckless fire in their standing shoot through any stranger in
+/// the way, but not through their own.
 /// </summary>
 public sealed partial class WGGunnerDutySystem
 {
@@ -213,7 +213,10 @@ public sealed partial class WGGunnerDutySystem
         return true;
     }
 
-    /// <summary>Whether a crew may put rounds into a ship: one it fights, is set on or warns off, or a crewless piece broken off one.</summary>
+    /// <summary>
+    /// Whether a crew may put rounds into a ship: one it fights, is set on or warns off, or a crewless piece broken off
+    /// one.
+    /// </summary>
     private bool Hostile(EntityUid grid, string group, EntityUid other)
     {
         if (_wrecks.PieceOf(other) is { } ship && !_wrecks.Manned(other)

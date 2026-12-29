@@ -71,7 +71,8 @@ public sealed partial class MobLightsSystem : EntitySystem
     private bool FindLights(EntityUid uid)
     {
         _lights.Clear();
-        _pda = _inventory.TryGetSlotEntity(uid, PdaSlot, out var pda) && TryComp<UnpoweredFlashlightComponent>(pda, out var glow)
+        _pda = _inventory.TryGetSlotEntity(uid, PdaSlot, out var pda)
+            && TryComp<UnpoweredFlashlightComponent>(pda, out var glow)
             ? (pda.Value, glow)
             : null;
         foreach (var slot in LightSlots)

@@ -5,7 +5,8 @@ Opened by the NPC Units button on the Wolfgate admin tab or by `wg_npcunits`, bo
 
 A unit is a numob humanoid, not a ship crewman: it has no post or ship duties. `WGNpcUnitSystem` builds one from a
 `WGNpcUnitConfig`, which presets (`wgNpcUnit`), spawn requests and saved units all hold. `wgNpcUnitLevel` holds the
-numbers of each skill level. Swapping to better guns and armor is numob's `TradesUp` trait, which any mob family can use.
+numbers of each skill level. Swapping to better guns and armor is numob's `TradesUp` trait, which any mob family can
+use.
 
 Rollback: nothing is stored on the server. Saved units are files in `NpcUnits` in the admin's own game data folder.
 

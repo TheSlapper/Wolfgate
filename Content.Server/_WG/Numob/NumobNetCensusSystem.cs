@@ -22,7 +22,9 @@ public enum NumobNetScope : byte
     Shot,
 }
 
-/// <summary>Dev census of the network changes numob causes, with sampled delta sizes. Run with <c>numob net</c>.</summary>
+/// <summary>
+/// Dev census of the network changes numob causes, with sampled delta sizes. Run with <c>numob net</c>.
+/// </summary>
 public sealed partial class NumobNetCensusSystem : EntitySystem
 {
     [Dependency] private IGameTiming _timing = default!;

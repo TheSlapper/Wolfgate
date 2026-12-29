@@ -79,7 +79,8 @@ public sealed partial class MobFindTradeUpOperator : MobOperator
             }
 
             _ai.Tally(NumobStat.Paths);
-            var path = await _pathfinding.GetPath(owner, own, spot, Range, cancelToken, _pathfinding.GetFlags(blackboard));
+            var path = await _pathfinding.GetPath(owner, own, spot, Range, cancelToken,
+                _pathfinding.GetFlags(blackboard));
             if (cancelToken.IsCancellationRequested)
                 return (false, null);
 

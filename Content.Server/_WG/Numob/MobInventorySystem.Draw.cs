@@ -267,7 +267,9 @@ public sealed partial class MobInventorySystem
         return true;
     }
 
-    /// <summary>Puts the item in the first free slot the mob draws from. False for a mob that draws from none.</summary>
+    /// <summary>
+    /// Puts the item in the first free slot the mob draws from. False for a mob that draws from none.
+    /// </summary>
     public bool EquipAnyDrawSlot(EntityUid uid, EntityUid item)
     {
         return TryComp<MobInventoryComponent>(uid, out var comp) && EquipAnyDrawSlot(uid, comp, item);

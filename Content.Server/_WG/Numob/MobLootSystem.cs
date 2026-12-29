@@ -147,7 +147,8 @@ public sealed partial class MobLootSystem : EntitySystem
     }
 
     /// <summary>The most wanted loose item in sight, the nearest of equals.</summary>
-    private EntityUid? FindOnFloor(Entity<MobLootComponent> ent, MapCoordinates own, Func<EntityUid, bool>? check = null)
+    private EntityUid? FindOnFloor(Entity<MobLootComponent> ent, MapCoordinates own,
+        Func<EntityUid, bool>? check = null)
     {
         var best = NoRank;
         var nearest = ent.Comp.Range;
@@ -585,7 +586,8 @@ public sealed partial class MobLootSystem : EntitySystem
     private bool DispensesOther(EntityUid item)
     {
         return CompOrNull<BallisticAmmoProviderComponent>(item)?.Proto is { } id && _proto.TryIndex(id, out var proto)
-               && !proto.TryComp<CartridgeAmmoComponent>(out _, _factory) && !proto.TryComp<AmmoComponent>(out _, _factory)
+               && !proto.TryComp<CartridgeAmmoComponent>(out _, _factory)
+               && !proto.TryComp<AmmoComponent>(out _, _factory)
                && !proto.TryComp<ProjectileComponent>(out _, _factory);
     }
 

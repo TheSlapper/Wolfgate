@@ -212,7 +212,9 @@ public sealed partial class MobTradeUpSystem : EntitySystem
                && (_mobInventory.Recharges(gun) || _mobInventory.CarriesAmmo(ent, gun) || HasSpares(ent, gun));
     }
 
-    /// <summary>The best gun in the mob's hands and slots that it can still fire or feed. One in a bag is a find.</summary>
+    /// <summary>
+    /// The best gun in the mob's hands and slots that it can still fire or feed. One in a bag is a find.
+    /// </summary>
     private bool TryGetOwnGun(Entity<MobTradeUpComponent> ent, out EntityUid gun, out float rate)
     {
         gun = default;
@@ -220,7 +222,8 @@ public sealed partial class MobTradeUpSystem : EntitySystem
         foreach (var item in _inventory.GetHandOrInventoryEntities(ent.Owner))
         {
             if (!HasComp<GunComponent>(item)
-                || _mobInventory.GetAmmo(item) == 0 && !_mobInventory.Recharges(item) && !_mobInventory.CarriesAmmo(ent, item))
+                || _mobInventory.GetAmmo(item) == 0 && !_mobInventory.Recharges(item)
+                    && !_mobInventory.CarriesAmmo(ent, item))
                 continue;
 
             var own = _mobInventory.DamageRate(item, ent.Comp.SemiAutoRate);
@@ -311,7 +314,9 @@ public sealed partial class MobTradeUpSystem : EntitySystem
                && _eva.InBreathableAir(ent, 0.1f);
     }
 
-    /// <summary>How many times longer the armour keeps its wearer up, less for one that slows them. 1 is no armour.</summary>
+    /// <summary>
+    /// How many times longer the armour keeps its wearer up, less for one that slows them. 1 is no armour.
+    /// </summary>
     private float ArmourScore(MobTradeUpComponent comp, EntityUid? item)
     {
         if (item is not { } armour)
@@ -429,7 +434,8 @@ public sealed partial class MobTradeUpSystem : EntitySystem
         return true;
     }
 
-    private bool TryFindOldAmmo(EntityUid uid, EntityUid holder, EntityUid old, EntityUid gun, int depth, out EntityUid found)
+    private bool TryFindOldAmmo(EntityUid uid, EntityUid holder, EntityUid old, EntityUid gun, int depth,
+        out EntityUid found)
     {
         found = default;
         if (depth <= 0 || !TryComp<ContainerManagerComponent>(holder, out var manager))

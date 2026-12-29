@@ -102,7 +102,9 @@ public sealed partial class MobItemUseSystem : EntitySystem
     /// <summary>How long a <see cref="Treats"/> answer is kept, unless a treatment changes it sooner.</summary>
     private static readonly TimeSpan TreatsAge = TimeSpan.FromSeconds(1);
 
-    /// <summary><see cref="Treats"/> answers by item and patient. Not keyed on damage, which bleeding changes each tick.</summary>
+    /// <summary>
+    /// <see cref="Treats"/> answers by item and patient. Not keyed on damage, which bleeding changes each tick.
+    /// </summary>
     private readonly Dictionary<(HealingComponent, EntityUid), bool> _treats = new();
 
     private TimeSpan _treatsUntil;

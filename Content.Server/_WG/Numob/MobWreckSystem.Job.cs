@@ -148,7 +148,8 @@ public sealed partial class MobWreckSystem : IMobJob
     void IMobJob.GoalStarted(EntityUid mob)
     {
         if (_ai.Tracing && ((IMobJob) this).Goal(mob, out var goal, out var range))
-            Note(mob, $"leg to {goal} within {range:0.0}, from {Transform(mob).Coordinates}, adrift {_ai.IsAdrift(mob)}");
+            Note(mob, $"leg to {goal} within {range:0.0}, from {Transform(mob).Coordinates}, "
+                + $"adrift {_ai.IsAdrift(mob)}");
     }
 
     void IMobJob.GoalUnreachable(EntityUid mob, MobJobFailure failure) => Failed(mob, failure.ToString());
@@ -224,7 +225,8 @@ public sealed partial class MobWreckSystem : IMobJob
     /// <summary>Where the mob stands to take the thing. One adrift has no grid to give coordinates on.</summary>
     private EntityCoordinates Spot(EntityUid target)
     {
-        return Transform(target).GridUid == null ? Transform(_items.ReachPoint(target)).Coordinates : _items.TakeSpot(target);
+        return Transform(target).GridUid == null ? Transform(_items.ReachPoint(target)).Coordinates
+            : _items.TakeSpot(target);
     }
 
     public override void Update(float frameTime)
@@ -245,7 +247,8 @@ public sealed partial class MobWreckSystem : IMobJob
             {
                 // Spread by the first look, so a crew spawned together does not search in one tick.
                 var first = comp.NextSearch == TimeSpan.Zero;
-                comp.NextSearch = now + (first ? comp.SearchInterval * ((uid.Id % 20) / 20f) : _ai.Pace(uid, comp.SearchInterval));
+                comp.NextSearch = now + (first ? comp.SearchInterval * ((uid.Id % 20) / 20f)
+                    : _ai.Pace(uid, comp.SearchInterval));
                 if (!first)
                     SetOut(ent);
                 continue;
@@ -256,7 +259,9 @@ public sealed partial class MobWreckSystem : IMobJob
         }
     }
 
-    /// <summary>Turns the mob back for low air, a hostile, its ship under way or a trip too long, and ends the trip aboard.</summary>
+    /// <summary>
+    /// Turns the mob back for low air, a hostile, its ship under way or a trip too long, and ends the trip aboard.
+    /// </summary>
     private void Watch(Entity<MobWrecksComponent> ent, TimeSpan now)
     {
         var comp = ent.Comp;
@@ -315,7 +320,8 @@ public sealed partial class MobWreckSystem : IMobJob
     private void SetOut(Entity<MobWrecksComponent> ent)
     {
         if (!TryHome(ent, out var home) || Transform(ent).GridUid != home.Owner || _ai.IsAdrift(ent)
-            || _ai.Hurt(ent) > MostHurt || !_gear.HasJetpack(ent.Owner) || !HasAir(ent) || !_inventory.IsCalm(ent) || _motives.HomeUnderWay(ent)
+            || _ai.Hurt(ent) > MostHurt || !_gear.HasJetpack(ent.Owner) || !HasAir(ent) || !_inventory.IsCalm(ent)
+            || _motives.HomeUnderWay(ent)
             || _jobs.TryGetActiveJob(ent, out _, out _) || Vetoed(ent)
             || !TryPick(ent, home, out var target, out var goal))
             return;
@@ -350,7 +356,8 @@ public sealed partial class MobWreckSystem : IMobJob
             return true;
 
         var now = _timing.CurTime;
-        if (_ai.Hurt(mob) <= MostHurt && TryHome(mob, out var home) && (!_suiting.TryGetValue(home, out var other) || now >= other.Until))
+        if (_ai.Hurt(mob) <= MostHurt && TryHome(mob, out var home)
+            && (!_suiting.TryGetValue(home, out var other) || now >= other.Until))
             _suiting[home] = (mob, now + SuitTime);
 
         return false;
@@ -435,7 +442,9 @@ public sealed partial class MobWreckSystem : IMobJob
         return _items.IsFree(ent, item) && _items.OpenFor(ent, item) && _inventory.TakeInto(ent, item);
     }
 
-    /// <summary>What the mob wants most out there: medicine for someone hurt, then an item, then a body to search.</summary>
+    /// <summary>
+    /// What the mob wants most out there: medicine for someone hurt, then an item, then a body to search.
+    /// </summary>
     private bool TryPick(Entity<MobWrecksComponent> ent, Entity<MapGridComponent> home, out EntityUid target,
         out MobWreckGoal goal)
     {
@@ -476,7 +485,8 @@ public sealed partial class MobWreckSystem : IMobJob
         foreach (var body in _bodies)
         {
             var grid = Transform(body).GridUid;
-            if (grid == home.Owner || grid != null && !_places.Contains(grid.Value) || !_mobState.IsDead(body, body.Comp)
+            if (grid == home.Owner || grid != null && !_places.Contains(grid.Value)
+                || !_mobState.IsDead(body, body.Comp)
                 || !Reachable(ent, home, body) || !_loot.CanLoot((ent, loot), body))
                 continue;
 
@@ -496,7 +506,9 @@ public sealed partial class MobWreckSystem : IMobJob
                && (Transform(thing).GridUid is not { } grid || _navigation.TryWayIn(grid, Spot(thing), out _, out _));
     }
 
-    /// <summary>Whether someone aboard is hurt with nothing aboard that would treat them. Fills the list of the hurt.</summary>
+    /// <summary>
+    /// Whether someone aboard is hurt with nothing aboard that would treat them. Fills the list of the hurt.
+    /// </summary>
     private bool NeedsMedicine(Entity<MobWrecksComponent> ent, Entity<MapGridComponent> home)
     {
         _patients.Clear();
@@ -528,8 +540,11 @@ public sealed partial class MobWreckSystem : IMobJob
         return false;
     }
 
-    /// <summary>An item on one of the grids, loose or in storage, that would treat someone on the list of the hurt.</summary>
-    private EntityUid? FindMedicine(Entity<MobWrecksComponent> ent, Entity<MapGridComponent> home, List<EntityUid> grids)
+    /// <summary>
+    /// An item on one of the grids, loose or in storage, that would treat someone on the list of the hurt.
+    /// </summary>
+    private EntityUid? FindMedicine(Entity<MobWrecksComponent> ent, Entity<MapGridComponent> home,
+        List<EntityUid> grids)
     {
         foreach (var grid in grids)
         {

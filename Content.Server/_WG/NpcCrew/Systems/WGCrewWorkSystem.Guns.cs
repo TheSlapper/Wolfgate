@@ -9,7 +9,9 @@ using Robust.Shared.Map.Components;
 
 namespace Content.Server._WG.NpcCrew.Systems;
 
-/// <summary>Power to the guns: switches the APC breaker of a gunnery console with no power back on, or logs why not.</summary>
+/// <summary>
+/// Power to the guns: switches the APC breaker of a gunnery console with no power back on, or logs why not.
+/// </summary>
 public sealed partial class WGCrewWorkSystem
 {
     [Dependency] private ApcSystem _apcs = default!;
@@ -23,7 +25,8 @@ public sealed partial class WGCrewWorkSystem
     /// <summary>A gunnery console of the grid that wants power and has none.</summary>
     private EntityUid? DarkGuns(EntityUid grid)
     {
-        var consoles = EntityQueryEnumerator<FireControlConsoleComponent, ApcPowerReceiverComponent, TransformComponent>();
+        var consoles = EntityQueryEnumerator<FireControlConsoleComponent, ApcPowerReceiverComponent,
+            TransformComponent>();
         while (consoles.MoveNext(out var uid, out _, out var receiver, out var xform))
         {
             if (xform.GridUid == grid && xform.Anchored && receiver.NeedsPower && !receiver.PowerDisabled
@@ -34,7 +37,9 @@ public sealed partial class WGCrewWorkSystem
         return null;
     }
 
-    /// <summary>An APC on the unpowered machine's cable with its breaker off, that nobody is already on the way to.</summary>
+    /// <summary>
+    /// An APC on the unpowered machine's cable with its breaker off, that nobody is already on the way to.
+    /// </summary>
     private bool FindGunsWork(EntityUid grid, EntityUid engineer, EntityUid console, out EntityUid apc)
     {
         apc = default;
@@ -64,7 +69,8 @@ public sealed partial class WGCrewWorkSystem
         if (_gunsDarkNoted.Count > 256)
             _gunsDarkNoted.Clear();
         _gunsDarkNoted[console] = _timing.CurTime + GunsDarkNote;
-        Log.Info($"guns dark on {ToPrettyString(grid)}: console {ToPrettyString(console)}, {DarkReason(grid, console)}");
+        Log.Info($"guns dark on {ToPrettyString(grid)}: console {ToPrettyString(console)}, "
+            + DarkReason(grid, console));
     }
 
     /// <summary>What stands between the console and power: its cable, its APCs' breakers and charge.</summary>
@@ -99,7 +105,8 @@ public sealed partial class WGCrewWorkSystem
                 continue;
 
             var reach = supplier.Net is PowerNet plant
-                ? plant.Chargers.Count == 0 ? "its cable reaches no battery, cut" : $"its cable feeds {plant.Chargers.Count} batteries"
+                ? plant.Chargers.Count == 0 ? "its cable reaches no battery, cut"
+                    : $"its cable feeds {plant.Chargers.Count} batteries"
                 : "no cable under it";
             reasons.Add($"generator {GetNetEntity(uid).Id} {(generator.On ? "on" : "off")}, "
                         + $"fuel {_generators.GetFuel(uid):0.0}, {reach}");
@@ -114,7 +121,9 @@ public sealed partial class WGCrewWorkSystem
     /// <summary>Each grid's APCs with the main breaker off, read with <see cref="_powerOut"/>.</summary>
     private readonly Dictionary<EntityUid, List<EntityUid>> _breakersOff = new();
 
-    /// <summary>When each grid in <see cref="_powerOut"/> was first seen out, without a look in between that found it up.</summary>
+    /// <summary>
+    /// When each grid in <see cref="_powerOut"/> was first seen out, without a look in between that found it up.
+    /// </summary>
     private readonly Dictionary<EntityUid, TimeSpan> _powerOutSince = new();
 
     /// <summary>Each grid that has lost the power it fights on, read with <see cref="_powerOut"/>.</summary>
@@ -128,7 +137,9 @@ public sealed partial class WGCrewWorkSystem
 
     private readonly List<EntityUid> _powerBack = new();
 
-    /// <summary>How long part of the ship has been out of power, as of the crew's last look. Zero when it is up.</summary>
+    /// <summary>
+    /// How long part of the ship has been out of power, as of the crew's last look. Zero when it is up.
+    /// </summary>
     public TimeSpan PowerOutFor(EntityUid grid)
     {
         return _powerOutSince.TryGetValue(grid, out var since) ? _timing.CurTime - since : TimeSpan.Zero;
@@ -194,7 +205,8 @@ public sealed partial class WGCrewWorkSystem
                 off.Add(uid);
             }
             else if (_powerOut.ContainsKey(grid)
-                     || battery.CurrentCharge > 0f || (CompOrNull<PowerNetworkBatteryComponent>(uid)?.CurrentReceiving ?? 0f) > 0f)
+                     || battery.CurrentCharge > 0f
+                     || (CompOrNull<PowerNetworkBatteryComponent>(uid)?.CurrentReceiving ?? 0f) > 0f)
             {
                 continue;
             }
@@ -228,7 +240,9 @@ public sealed partial class WGCrewWorkSystem
         }
     }
 
-    /// <summary>Marks the machine's grid out of power, and returns true, when the machine wants power and has none.</summary>
+    /// <summary>
+    /// Marks the machine's grid out of power, and returns true, when the machine wants power and has none.
+    /// </summary>
     private bool NoteDark(EntityUid uid, ApcPowerReceiverComponent receiver, TransformComponent xform)
     {
         if (xform.GridUid is not { } grid || !xform.Anchored || !receiver.NeedsPower || receiver.PowerDisabled
@@ -239,7 +253,9 @@ public sealed partial class WGCrewWorkSystem
         return true;
     }
 
-    /// <summary>The breaker to switch back on for the outage: the out APC's own, or one on the machine's cable.</summary>
+    /// <summary>
+    /// The breaker to switch back on for the outage: the out APC's own, or one on the machine's cable.
+    /// </summary>
     private bool FindBreakerWork(EntityUid grid, EntityUid mob, EntityUid outage, out EntityUid machine)
     {
         machine = default;
@@ -268,7 +284,9 @@ public sealed partial class WGCrewWorkSystem
         return nearest < float.MaxValue;
     }
 
-    /// <summary>Whether the tile the machine stands on is on fire: it is put out before the machine is worked.</summary>
+    /// <summary>
+    /// Whether the tile the machine stands on is on fire: it is put out before the machine is worked.
+    /// </summary>
     private bool Burning(EntityUid grid, TransformComponent xform)
     {
         return TryComp<MapGridComponent>(grid, out var hull)
