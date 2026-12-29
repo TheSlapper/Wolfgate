@@ -99,8 +99,8 @@ public sealed partial class WGCrewShipKitSystem : EntitySystem
         if (kit.Light is not { } light || HasLight(mob) || InBag(mob, light))
             return;
 
-        // It has to be worn to shine, so what was in the pocket goes in the bag.
-        if (_inventory.TryGetSlotEntity(mob, "pocket2", out var pocketed) && !IsAirTank(pocketed.Value)
+        // It has to be worn to shine, so spare ammo in the pocket goes in the bag. A gun or grenade stays to hand.
+        if (_inventory.TryGetSlotEntity(mob, "pocket2", out var pocketed) && IsSpareAmmo(pocketed.Value)
             && _inventory.TryUnequip(mob, "pocket2", silent: true, force: true) && !Bag(mob, pocketed.Value))
             _inventory.TryEquip(mob, pocketed.Value, "pocket2", silent: true, force: true);
 
@@ -168,6 +168,11 @@ public sealed partial class WGCrewShipKitSystem : EntitySystem
         }
 
         return false;
+    }
+
+    private bool IsSpareAmmo(EntityUid item)
+    {
+        return HasComp<BallisticAmmoProviderComponent>(item) && !HasComp<GunComponent>(item);
     }
 
     private bool IsWeapon(EntityUid item)

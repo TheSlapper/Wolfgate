@@ -237,7 +237,8 @@ public sealed partial class MobSensesSystem
     private float LongestHearing()
     {
         var now = _timing.CurTime;
-        if (now >= _hearingSample && now < _hearingSample + HearingSampleGap)
+        // With none awake it is worked out again, so the first mob to wake hears at once.
+        if (_hearingRange > 0f && now >= _hearingSample && now < _hearingSample + HearingSampleGap)
             return _hearingRange;
 
         _hearingSample = now;

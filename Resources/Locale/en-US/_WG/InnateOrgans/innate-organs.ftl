@@ -132,7 +132,7 @@ wg-organ-setting-venom = Venom
 wg-organ-setting-venom-WGVenomSlow = Slow, 15 damage over 40 seconds
 wg-organ-setting-venom-WGVenomNumb = Numbing, slows them for 20 seconds
 wg-organ-setting-venom-WGVenomCramp = Cramping, wears out their stamina
-wg-organ-setting-venom-WGVenomDream = Dream, they see things for 50 seconds
+wg-organ-setting-venom-WGVenomDream = Dream, they see things for 100 seconds
 wg-organ-setting-venom-WGVenomHush = Hush, no voice for 15 seconds
 wg-organ-setting-diet = Food and drink
 wg-organ-setting-diet-Strict = Throws up anything but blood
@@ -225,6 +225,13 @@ wg-light-blind = It's bright in here. You squint against the light.
 wg-light-sear = Too bright! You flinch from the light.
 wg-sonar-someone = someone
 wg-sonar-flat = It feels flat. There's nothing on it you can make out.
+
+wg-claw-blade-no-hand = You need an empty hand to cut with your claws.
+
+ent-WGActionClawBlade = Cut with Claws
+    .desc = Hold out your claws in an empty hand. They do the work of a knife or a scalpel, in surgery too. Use it again to put them away.
+ent-WGClawBlade = claws
+    .desc = Long and sharp enough to cut cloth, meat and skin.
 
 wg-strike-empty = You're out of venom.
 wg-strike-blocked-bite = You can't bite with your mouth covered.

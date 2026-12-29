@@ -39,6 +39,9 @@ public sealed partial class WGCrewWeaponSystem
         return _senses.Sense(uid) is { Hostile: { } hostile } && _senses.IsFighting(hostile) ? hostile : null;
     }
 
+    /// <summary>Whether the hostile it may fight has struck this crewman itself lately.</summary>
+    public bool AttackedInPerson(EntityUid uid) => PickTarget(uid) is { } attacker && _crew.StruckBy(uid, attacker);
+
     /// <summary>Crew defend their assigned ship without pursuing targets across docking connections.</summary>
     public bool CanEngage(EntityUid uid, EntityUid target) => Assess(uid, target) == WGCrewEngage.Engage;
 

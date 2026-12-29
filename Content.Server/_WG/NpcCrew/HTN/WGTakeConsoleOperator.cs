@@ -16,6 +16,7 @@ public sealed partial class WGTakeConsoleOperator : HTNOperator
 
     private IWGCrewConsoleDuty _duty = default!;
     private WGCrewSeatSystem _seats = default!;
+    private WGCrewWeaponSystem _weapons = default!;
     private MobErrandSystem _errands = default!;
     private NumobSystem _numob = default!;
 
@@ -41,6 +42,7 @@ public sealed partial class WGTakeConsoleOperator : HTNOperator
         base.Initialize(sysManager);
         _duty = WGCrewConsoles.Duty(sysManager, Console);
         _seats = sysManager.GetEntitySystem<WGCrewSeatSystem>();
+        _weapons = sysManager.GetEntitySystem<WGCrewWeaponSystem>();
         _errands = sysManager.GetEntitySystem<MobErrandSystem>();
         _numob = sysManager.GetEntitySystem<NumobSystem>();
     }
@@ -78,6 +80,14 @@ public sealed partial class WGTakeConsoleOperator : HTNOperator
         if (blackboard.TryGetValue<string>(WGCrewSystem.DutyKey, out var duty, _entManager) && duty != _duty.Duty)
         {
             _numob.TraceNote(owner, "console", $"{_duty.Duty} hold ends: duty now {duty}");
+            _duty.ReleaseConsole(owner);
+            return HTNOperatorStatus.Failed;
+        }
+
+        // The gunner's hold comes before its fight in the tree, so it ends here for the gunner to defend itself.
+        if (Console == WGCrewConsole.Gunnery && _weapons.AttackedInPerson(owner))
+        {
+            _numob.TraceNote(owner, "console", $"{_duty.Duty} hold ends: attacked in person");
             _duty.ReleaseConsole(owner);
             return HTNOperatorStatus.Failed;
         }

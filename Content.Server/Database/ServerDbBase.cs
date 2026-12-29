@@ -297,6 +297,7 @@ namespace Content.Server.Database
                             WGGagsColors = WGGagsColors.Parse(profLoadout.GagsColors), // WOLFGATE(Gags)
                             WGCustomName = WGCustomItemStorage.Name(profLoadout.GagsColors), // WOLFGATE(CustomItems): kept beside the colours
                             WGCustomDescription = WGCustomItemStorage.Description(profLoadout.GagsColors), // WOLFGATE(CustomItems)
+                            WGNestedText = WGCustomItemStorage.Nested(profLoadout.GagsColors), // WOLFGATE(CustomItems): and those of the items inside it
                         });
                     }
                 }
@@ -381,6 +382,7 @@ namespace Content.Server.Database
                 BioAugments = profile.Augments?.Split(';').FirstOrDefault(e => e.StartsWith("Bio:", StringComparison.Ordinal)) ?? "", // WOLFGATE(BioAugments): read the reserved mutation entry
                 Augments = WGAugmentRules.FromStored(profile.Augments), // WOLFGATE(Augments)
                 AugmentImplants = WGAugmentRules.ImplantsFromStored(profile.Augments), // WOLFGATE(Augments)
+                AugmentTraitStyles = WGAugmentRules.TraitStylesFromStored(profile.Augments), // WOLFGATE(Augments)
                 InnateOrgans = InnateOrganJson.Deserialize(profile.InnateOrgans, log), // WOLFGATE(InnateOrgans)
                 AugmentUnlocks = WGAugmentRules.UnlocksFromStored(profile.AugmentUnlocks), // WOLFGATE(Augments)
                 AugmentFound = WGAugmentRules.FoundFromStored(profile.AugmentUnlocks), // WOLFGATE(Augments)
@@ -452,7 +454,7 @@ namespace Content.Server.Database
             profile.CyborgDescription = humanoid.CyborgDescription; // WOLFGATE(Cyborgs)
             profile.LegStance = (int) humanoid.LegStance; // WOLFGATE(LegStyle)
             profile.Biotype = (int) humanoid.Biotype; // WOLFGATE(Biotype)
-            profile.Augments = WGAugmentRules.ToStored(humanoid.Augments, humanoid.AugmentImplants); // WOLFGATE(Augments)
+            profile.Augments = WGAugmentRules.ToStored(humanoid.Augments, humanoid.AugmentImplants, humanoid.AugmentTraitStyles); // WOLFGATE(Augments)
             // WOLFGATE(BioAugments) START: keep the reserve in the same transaction as cyberware
             if (humanoid.BankedGoo > 0)
                 profile.Augments += (profile.Augments.Length > 0 ? ";" : "") + $"Goo:{humanoid.BankedGoo}";

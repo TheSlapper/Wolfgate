@@ -1,5 +1,7 @@
 # NpcCrew
 
+NPC crews for ships: staff pick a ship and a roster, and the crew flies, guns, guards and treats people by its orders.
+
 Crew Setup has a four-step creation flow (ship, roster, rules, review) and an active-crew sidebar. Ship, vessel and
 equipment lists are searchable; post coordinates and equipment overrides expand per member. Selecting a live crew
 opens its mission queue, settings and separate admin tools. Add-to-end preserves progress; explicitly editing a
