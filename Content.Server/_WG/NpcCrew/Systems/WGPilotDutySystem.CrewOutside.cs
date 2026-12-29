@@ -1,6 +1,7 @@
 using System.Linq;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.Numob;
+using Content.Server._WG.Numob.Boarding;
 using Content.Shared._WG.NpcCrew;
 using Content.Shared.Movement.Components;
 using Robust.Shared.Player;
@@ -9,6 +10,7 @@ namespace Content.Server._WG.NpcCrew.Systems;
 
 public sealed partial class WGPilotDutySystem
 {
+    [Dependency] private MobBoardingSystem _boarding = default!;
     [Dependency] private NumobSystem _outsideNumob = default!;
 
     /// <summary>
@@ -56,6 +58,9 @@ public sealed partial class WGPilotDutySystem
     /// <summary>Whether the ship is on its way somewhere, so nobody should start work outside it.</summary>
     public bool Travels(EntityUid grid)
     {
+        if (_boarding.FliesToPrize(grid))
+            return true;
+
         var pilots = EntityQueryEnumerator<WGPilotDutyComponent, TransformComponent>();
         while (pilots.MoveNext(out _, out var duty, out var xform))
         {

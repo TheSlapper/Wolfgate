@@ -212,10 +212,11 @@ public sealed partial class MobNavigationSystem
 
     /// <summary>
     /// The next leg of a trip from the mob's home to something in open space or on another grid.
-    /// <paramref name="range"/> is how near the leg ends, <paramref name="reach"/> for the last one.
+    /// <paramref name="range"/> is how near the leg ends, <paramref name="reach"/> for the last one. It leaves its
+    /// hull by the airlock nearest the target, or with <paramref name="onFoot"/> by the opening nearest on foot.
     /// </summary>
     public EntityCoordinates LegOut(EntityUid mob, EntityUid? home, EntityCoordinates target, float reach,
-        out float range)
+        out float range, bool onFoot = false)
     {
         range = reach;
         var xform = Transform(mob);
@@ -224,7 +225,15 @@ public sealed partial class MobNavigationSystem
         {
             var walks = there is { } on
                 && (grid == on ? on != home : TryNextGrid(grid, on, out var next) && next == on);
-            return walks ? target : LegOff(mob, grid, target, reach, out range);
+            if (walks)
+                return target;
+            if (onFoot && LegOutOnFoot(mob, grid, out var near) is { } way)
+            {
+                range = near;
+                return way;
+            }
+
+            return LegOff(mob, grid, target, reach, out range);
         }
 
         if (OutOfHole(mob) is { } floor)

@@ -1,5 +1,6 @@
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.Numob;
+using Content.Server._WG.Numob.Boarding;
 using Content.Shared._WG.NpcCrew;
 using Content.Shared.Cuffs.Components;
 using Content.Shared.NPC.Systems;
@@ -22,6 +23,7 @@ namespace Content.Server._WG.NpcCrew.Systems;
 /// </summary>
 public sealed partial class WGCrewNumobSystem : EntitySystem
 {
+    [Dependency] private MobBoardingSystem _boarding = default!;
     [Dependency] private NpcFactionSystem _factions = default!;
     [Dependency] private WGCrewFriendlyFireSystem _friendlyFire = default!;
     [Dependency] private WGCrewSystem _crew = default!;
@@ -95,14 +97,15 @@ public sealed partial class WGCrewNumobSystem : EntitySystem
     private void OnRescueVeto(Entity<WGCrewComponent> ent, ref MobRescueVetoEvent args)
     {
         args.Cancelled |= ent.Comp.Duty is WGCrewDuties.Pilot or WGCrewDuties.Gunnery && !Relieved(ent)
-                          || !_board.MayRescue(ent);
+                          || !_board.MayRescue(ent) || _boarding.IsBoarding(ent);
     }
 
     /// <summary>The pilot, the gunners and anyone at battle stations or on a job stay with the ship.</summary>
     private void OnWreckVeto(Entity<WGCrewComponent> ent, ref MobWreckVetoEvent args)
     {
         args.Cancelled |= ent.Comp.Duty is WGCrewDuties.Pilot or WGCrewDuties.Gunnery
-                          || _readiness.AtStations(ent) || _work.HasJob(ent) || !_board.MayRescue(ent);
+                          || _readiness.AtStations(ent) || _work.HasJob(ent) || !_board.MayRescue(ent)
+                          || _boarding.IsBoarding(ent);
     }
 
     /// <summary>Most distance from its duty console at which a pilot or gunner still counts as at it.</summary>

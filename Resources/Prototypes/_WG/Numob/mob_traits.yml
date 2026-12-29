@@ -1315,3 +1315,40 @@
     netCap: 5
     cooldown: 10
     jammable: false
+
+# For ship crews: boards a ship it beat, kills whoever is aboard, loots it, then goes back to its orders.
+- type: mobTrait
+  id: TakesPrizes
+  layer: Ability
+  components:
+  - type: MobTakesPrizes
+    purpose:
+      kit: [ JawsOfLife ]
+      groupKit: [ BreachingCharge ]
+      goals: [ Finish, Items, Bodies ]
+      wants:
+      - whitelist:
+          components:
+          - Cash
+      - tables:
+        - SalvageTreasureUncommon
+        - SalvageTreasureRare
+        - SalvageTreasureLegendary
+        - TreasureCoinPile
+        - RingTableCommon
+      - whitelist:
+          components:
+          - Gun
+          - ExplodeOnTrigger
+        max: 4
+      - whitelist:
+          components:
+          - Healing
+        blacklist:
+          components:
+          - CablePlacer
+        max: 3
+      - whitelist:
+          components:
+          - BallisticAmmoProvider
+        max: 4

@@ -1,5 +1,6 @@
 using System.Linq;
 using Content.Server._WG.NpcCrew.Components;
+using Content.Server._WG.Numob.Boarding;
 using Content.Shared._WG.NpcCrew;
 using Content.Shared.Mobs.Systems;
 using Robust.Shared.Map;
@@ -12,6 +13,7 @@ namespace Content.Server._WG.NpcCrew.Systems;
 /// <summary>Captains suspend and restore their own crew's orders without overwriting later commands.</summary>
 public sealed partial class WGCaptainSystem : EntitySystem
 {
+    [Dependency] private MobBoardingSystem _boarding = default!;
     [Dependency] private WGPilotDutySystem _pilots = default!;
     [Dependency] private WGCrewAlertSystem _alerts = default!;
     [Dependency] private MobStateSystem _mobs = default!;
@@ -95,9 +97,31 @@ public sealed partial class WGCaptainSystem : EntitySystem
             var current = course;
             if (current.Captain != pilot && !Eligible(current.Captain, current.Grid, current.Group))
                 _courses[pilot] = current = current with { Captain = pilot };
-            if (retarget)
+            if (!retarget)
+                continue;
+            if (KeepsCourse(current.Grid, current.Group))
+                HandBack(pilot, current);
+            else
                 Evade(pilot, current);
         }
+    }
+
+    /// <summary>
+    /// Whether a ship on its way to board another flies on through an alert, as no enemy ship is left to turn on.
+    /// </summary>
+    private bool KeepsCourse(EntityUid grid, string group)
+        => _boarding.FliesToPrize(grid) && PickThreat(grid, group, null) == null;
+
+    private void HandBack(EntityUid pilot, SavedCourse course)
+    {
+        _courses.Remove(pilot);
+        _evading.Remove(pilot);
+        _changingOrders = true;
+        try
+        {
+            RestoreCourse(pilot, course);
+        }
+        finally { _changingOrders = false; }
     }
 
     private bool Eligible(EntityUid uid, EntityUid grid, string group)
@@ -161,6 +185,9 @@ public sealed partial class WGCaptainSystem : EntitySystem
     /// <summary>Has the captain, or the pilot of a ship with none, answer an attack; with <paramref name="only"/> just that pilot is moved.</summary>
     private void Answer(EntityUid grid, string group, EntityUid? only = null)
     {
+        if (KeepsCourse(grid, group))
+            return;
+
         var commanded = false;
         var captains = EntityQueryEnumerator<WGCaptainComponent>();
         while (captains.MoveNext(out var captain, out var component))

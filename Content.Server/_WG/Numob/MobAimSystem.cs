@@ -1,4 +1,5 @@
 using Content.Server._WG.Fauna;
+using Content.Server._WG.Numob.Boarding;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.Systems;
 using Content.Shared.GameTicking;
@@ -25,6 +26,7 @@ public sealed partial class MobAimSystem : EntitySystem
     /// <summary>When a numob's bullet last struck each mob.</summary>
     private readonly Dictionary<EntityUid, TimeSpan> _lastHit = new();
 
+    [Dependency] private MobBoardingSystem _boarding = default!;
     [Dependency] private MobMoraleSystem _morale = default!;
     [Dependency] private MobSensesSystem _senses = default!;
     [Dependency] private MobInventorySystem _inventory = default!;
@@ -122,6 +124,10 @@ public sealed partial class MobAimSystem : EntitySystem
     private void OnShotAttempted(Entity<MobAimComponent> ent, ref ShotAttemptedEvent args)
     {
         if (!_ai.Running || !HasComp<ActiveNPCComponent>(ent))
+            return;
+
+        // What it last aimed at in a fight says nothing about this shot.
+        if (_boarding.IsExecuting(ent))
             return;
 
         var aim = ent.Comp;

@@ -6,6 +6,7 @@ using Content.Server._WG.BoardingAction;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.Cockpit;
 using Content.Server._WG.NpcCrew.HTN;
+using Content.Server._WG.Numob.Boarding;
 using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
 using Content.Server.Power.EntitySystems;
@@ -38,6 +39,7 @@ public sealed partial class WGGunnerDutySystem : EntitySystem, IWGCrewConsoleDut
     bool IWGCrewConsoleDuty.KeepsOnFailure(EntityUid mob) => true;
     void IWGCrewConsoleDuty.ReleaseConsole(EntityUid mob) => Release(mob);
 
+    [Dependency] private MobBoardingSystem _boarding = default!;
     [Dependency] private WGCrewAlertSystem _alerts = default!;
     [Dependency] private WGHackHarpoonSystem _hack = default!;
     [Dependency] private WGCrewSparedSystem _spared = default!;
@@ -517,8 +519,9 @@ public sealed partial class WGGunnerDutySystem : EntitySystem, IWGCrewConsoleDut
         // A player vessel of the crew's faction is fired on only once its own fire has made it an attacker.
         if (_spared.Spared(grid, ship) && !_alerts.FiredShipGuns(grid, crew.Group, ship))
             return null;
-        // A boarding party's ship only answers ship guns with its own.
-        if (HasComp<WGHoldFireComponent>(grid) && !_alerts.FiredShipGuns(grid, crew.Group, ship))
+        // A boarding party's ship and its allies only answer ship guns with their own.
+        if ((HasComp<WGHoldFireComponent>(grid) || _boarding.IsPrize(uid, grid, ship))
+            && !_alerts.FiredShipGuns(grid, crew.Group, ship))
             return null;
         // An assigned target starts out of range, so only its state releases the gunner, as for the pilot.
         var assigned = _objectives.IsAttackTarget(grid, crew.Group, ship);

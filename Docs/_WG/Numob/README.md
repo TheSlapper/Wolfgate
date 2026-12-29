@@ -304,6 +304,7 @@ What each Ability and Tuning trait adds:
 - **SearchesWrecks** - `MobWrecks`: with a jetpack, a sealed suit and air, fetches things from wrecks and open space
   near its ship. LootArea includes it.
 - **TradesUp** - `MobTradeUp`: swaps the mob's gun and armour for better ones it finds.
+- **TakesPrizes** - `MobTakesPrizes`: a ship crew boards a ship it beat. Reaver crews have it.
 - **SoldierBarks**, **PunkBarks** - the bark sets, with Talks. **OwnVoice** - a voice pitch for a mob with
   `SpeechVoice`.
 - **Warn** - `MobWary` that warns: the mob tells a player to leave before it attacks. Punks and Explorers have it.
@@ -1031,8 +1032,8 @@ Mercenaries, Explorers (with their bosses and medics), Punks and WGNpcUnits have
   walks that never arrive the mob is done with it.
 
 **MobTradeUp** (trait `TradesUp`) - a calm mob swaps its gun or its armour for a better one on the floor, in its bags
-or, with `LootBodies`, on a body it may loot. It drops the old one and leaves it. Only placed units (`NpcUnits`) have
-it.
+or, with `LootBodies`, on a body it may loot. It drops the old one and leaves it. Reaver crews and placed units
+(`NpcUnits`) have it.
 
 - `margin` (1.25) - how many times better a find must be. Guns compare by damage a second, counting a semi-automatic
   gun at `semiAutoRate` (4) shots a second at most. Armour compares by the average of blunt, slash, piercing and heat
@@ -1042,6 +1043,25 @@ it.
 - Armour changes only in breathable air, and a pressure suit is never swapped for one that doesn't hold pressure.
 - `range` (8) and `scanInterval` (5 s) - how far and how often it looks. `gunTime` (1.5 s) and `armourTime` (4 s) - how
   long a swap takes, at least as long as a strip when it comes off a body.
+
+**MobTakesPrizes** (trait `TakesPrizes`) - a crew whose ship beat another boards it (`MobBoardingSystem`, in `Boarding`).
+The ship flies up to the beaten one and stops. The party suits up and crosses in groups, through docked ports, a hole,
+or a door it pries or blows open. Aboard it fights whoever stands, executes the downed, players included, and takes what
+it wants. It carries its own dead and wounded home, then the ship goes back to its orders. Orders given meanwhile wait.
+
+- `range` (2500) - the farthest a beaten ship may be. A ship is beaten once it is disabled and no longer flies, or
+  adrift and not firing for a minute. It counts as fought for 5 minutes after its last shot or the last order to
+  attack it. One the crew has orders to destroy is shot at until those are done.
+- `purpose` - what the party does:
+  - `goals` - what it looks for in each room, in order: `Finish` (kill the downed), `Items`, `Bodies` (loot them).
+  - `wants` - what it takes, most wanted first, like `MobLoot`'s. `unloads` (true) - it puts that down at home.
+  - `maxParty` (8), `groupSize` (2) - how many go, and the fewest in a group. The pilot, the gunners, the captain and
+    the radio operator stay.
+  - `maxTrips` (3), `maxItems` (6) - trips each mob makes and things it takes on one.
+  - `kit`, `groupKit` - what each mob brings, and what one mob of each group brings.
+  - `musterTime` (60 s), `waitTime` (20 s) - time to suit up, and to wait for the other groups at the way in.
+  - `maxTime` (10 min), `maxLosses` (0.5), `mostOdds` (1.5), `leastAir` (350 kPa) - when it turns back: out of time,
+    that share of it down, that many enemies for each boarder once anyone is down, or too little air left.
 
 **MobInventory** - replaces the mob's built-in gun with a kit from `mob_kits.yml`.
 

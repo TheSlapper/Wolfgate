@@ -451,8 +451,9 @@
 
 - type: wgCrewProfile
   id: WGCrewProfilePirate
-  # Numob: raiders on foot (ReaverCampaign/numob.yml) and their ships as a wolfpack (ShipTactics/numob.yml).
-  traits: [ WGReaverCrew, WGShipDoctrineWolfpack ]
+  # Numob: raiders on foot (ReaverCampaign/numob.yml), their ships as a wolfpack (ShipTactics/numob.yml), and they
+  # board the ships they beat and swap to better gear they find.
+  traits: [ WGReaverCrew, WGShipDoctrineWolfpack, TakesPrizes, TradesUp ]
   shipKit: WGCrewShipKitPirate
   firstNames: WGNamesPirateFirst
   lastNames: WGNamesPirateLast

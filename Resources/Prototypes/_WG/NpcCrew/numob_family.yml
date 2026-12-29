@@ -9,7 +9,7 @@
   root: WGCrewCompound
   # The crew fight only through numob's combat, so they keep it with the cvar off.
   always: true
-  expectedJobs: [ MobEva, Medic, Rescue, Work, Wreck, CrewFire, Grab, Chef, Bartender ]
+  expectedJobs: [ MobEva, Medic, Rescue, Work, Wreck, Boarding, CrewFire, Grab, Chef, Bartender ]
   # NpcCrew spawns and owns its crews; the numob demo leaves them be.
   demoKeep: true
   # Radio: numob's reports run the crew's intercom; WGCrewCommsSystem gates them on a working headset.

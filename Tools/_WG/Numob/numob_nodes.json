@@ -92,6 +92,7 @@
     "NavClimb",
     "NavInteract",
     "NavPry",
+    "NavShove",
     "NavSmash",
     "Owner",
     "OwnerCoordinates",
@@ -118,6 +119,8 @@
     "Target",
     "TargetCoordinates",
     "ThrowAlly",
+    "TradeUpCoordinates",
+    "TradeUpTarget",
     "UtilityTarget",
     "VendItem",
     "Vendor",
@@ -297,6 +300,7 @@
     "WGNumobBeforeMeleeCompound",
     "WGNumobBinCompound",
     "WGNumobBoltCompound",
+    "WGNumobBuyDrinkCompound",
     "WGNumobBuyMealCompound",
     "WGNumobCalmTreatCompound",
     "WGNumobClosingCompound",
@@ -308,7 +312,9 @@
     "WGNumobCoverCompound",
     "WGNumobDormantRestCompound",
     "WGNumobDormantWatchCompound",
+    "WGNumobDrinkNearbyCompound",
     "WGNumobDutyCompound",
+    "WGNumobEatNearbyCompound",
     "WGNumobEscapeHazardCompound",
     "WGNumobFallBackCompound",
     "WGNumobFetchGearCompound",
@@ -339,6 +345,7 @@
     "WGNumobKeepDistanceCompound",
     "WGNumobLivestockCompound",
     "WGNumobLurkCompound",
+    "WGNumobMagdumpCompound",
     "WGNumobMeleeAttackCompound",
     "WGNumobMeleeCombatCompound",
     "WGNumobMeleeFootworkCompound",
@@ -355,6 +362,8 @@
     "WGNumobRangedCombatCompound",
     "WGNumobRearmCompound",
     "WGNumobRefillCompound",
+    "WGNumobRefreshCompound",
+    "WGNumobRefuseCompound",
     "WGNumobRegroupCompound",
     "WGNumobReloadCompound",
     "WGNumobReturnCompound",
@@ -371,11 +380,13 @@
     "WGNumobSlotIdle",
     "WGNumobSlotReflex",
     "WGNumobStandDownCompound",
+    "WGNumobStrandedCompound",
     "WGNumobSurrenderCompound",
     "WGNumobSurvivalCompound",
     "WGNumobSwingCompound",
     "WGNumobTakeFoundCompound",
     "WGNumobThrowAidCompound",
+    "WGNumobTradeUpCompound",
     "WGNumobWaitCompound",
     "WGNumobWaryCompound",
     "WGNumobWaryWatchCompound",
@@ -4440,6 +4451,44 @@
         "MobAid"
       ]
     },
+    "MobFindTradeUpOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobFindTradeUpOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "TradeUpTarget"
+        },
+        {
+          "name": "coordinatesKey",
+          "member": "CoordinatesKey",
+          "type": "string",
+          "default": "TradeUpCoordinates"
+        },
+        {
+          "name": "range",
+          "member": "Range",
+          "type": "float",
+          "default": 1.5
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "write"
+        },
+        {
+          "field": "coordinatesKey",
+          "role": "write"
+        }
+      ],
+      "requires": [
+        "MobTradeUp"
+      ]
+    },
     "MobFindVendorOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Errands.MobFindVendorOperator",
@@ -4553,6 +4602,14 @@
           "role": "write"
         }
       ],
+      "requires": []
+    },
+    "MobFinishPryOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobFinishPryOperator",
+      "numob": true,
+      "fields": [],
+      "keys": [],
       "requires": []
     },
     "MobFireBlockedPrecondition": {
@@ -4703,6 +4760,30 @@
             "NoBolt"
           ],
           "default": "None"
+        },
+        {
+          "name": "followHostile",
+          "member": "FollowHostile",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "followGap",
+          "member": "FollowGap",
+          "type": "float",
+          "default": 2
+        },
+        {
+          "name": "magdump",
+          "member": "Magdump",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "magdumpAccuracy",
+          "member": "MagdumpAccuracy",
+          "type": "other",
+          "clr": "Angle"
         },
         {
           "name": "shutdownState",
@@ -7034,6 +7115,69 @@
         "MobPack"
       ]
     },
+    "MobPickStepAwayOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.Points.MobPickStepAwayOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "targetKey",
+          "member": "TargetKey",
+          "type": "string",
+          "default": "TacticalCoordinates"
+        },
+        {
+          "name": "pathfindKey",
+          "member": "PathfindKey",
+          "type": "string",
+          "default": "MovementPathfind"
+        },
+        {
+          "name": "quickFail",
+          "member": "QuickFail",
+          "type": "timespan",
+          "default": 1
+        },
+        {
+          "name": "quickFailHold",
+          "member": "QuickFailHold",
+          "type": "timespan",
+          "default": 2
+        },
+        {
+          "name": "step",
+          "member": "Step",
+          "type": "float",
+          "default": 3
+        },
+        {
+          "name": "angles",
+          "member": "Angles",
+          "type": "list",
+          "item": "float",
+          "default": [
+            0,
+            45,
+            -45,
+            90,
+            -90
+          ]
+        }
+      ],
+      "keys": [
+        {
+          "field": "targetKey",
+          "role": "write"
+        },
+        {
+          "field": "pathfindKey",
+          "role": "both"
+        }
+      ],
+      "requires": [
+        "MobMotive"
+      ]
+    },
     "MobPickTargetOperator": {
       "kind": "operator",
       "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobPickTargetOperator",
@@ -7499,6 +7643,12 @@
           "member": "Reach",
           "type": "float",
           "default": 1.5
+        },
+        {
+          "name": "reject",
+          "member": "Reject",
+          "type": "timespan",
+          "default": 60
         }
       ],
       "keys": [
@@ -8242,6 +8392,28 @@
         "MobAid"
       ]
     },
+    "MobTradeUpOperator": {
+      "kind": "operator",
+      "fullName": "Content.Server._WG.Numob.HTN.PrimitiveTasks.Operators.MobTradeUpOperator",
+      "numob": true,
+      "fields": [
+        {
+          "name": "key",
+          "member": "Key",
+          "type": "string",
+          "default": "TradeUpTarget"
+        }
+      ],
+      "keys": [
+        {
+          "field": "key",
+          "role": "read"
+        }
+      ],
+      "requires": [
+        "MobTradeUp"
+      ]
+    },
     "MobTraitPrecondition": {
       "kind": "precondition",
       "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobTraitPrecondition",
@@ -8650,6 +8822,61 @@
       "requires": [
         "MobSquad"
       ]
+    },
+    "MobWantsPrecondition": {
+      "kind": "precondition",
+      "fullName": "Content.Server._WG.Numob.HTN.Preconditions.MobWantsPrecondition",
+      "numob": true,
+      "fields": [
+        {
+          "name": "act",
+          "member": "Act",
+          "type": "enum",
+          "values": [
+            "Eat",
+            "Drink",
+            "Medicate",
+            "Vend",
+            "Improvise",
+            "Loot",
+            "Patrol",
+            "GoOutside",
+            "Aid",
+            "Rescue",
+            "Rest"
+          ],
+          "required": true,
+          "default": "Eat"
+        },
+        {
+          "name": "over",
+          "member": "Over",
+          "nullable": true,
+          "type": "enum",
+          "values": [
+            "Eat",
+            "Drink",
+            "Medicate",
+            "Vend",
+            "Improvise",
+            "Loot",
+            "Patrol",
+            "GoOutside",
+            "Aid",
+            "Rescue",
+            "Rest"
+          ],
+          "default": null
+        },
+        {
+          "name": "continuing",
+          "member": "Continuing",
+          "type": "bool",
+          "default": false
+        }
+      ],
+      "keys": [],
+      "requires": []
     },
     "MobWaryPrecondition": {
       "kind": "precondition",
@@ -9867,6 +10094,12 @@
         {
           "name": "needsConsole",
           "member": "NeedsConsole",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "atConsole",
+          "member": "AtConsole",
           "type": "bool",
           "default": false
         }

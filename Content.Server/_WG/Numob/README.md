@@ -195,6 +195,16 @@ source commit or PR. Code AGPL-3.0, no assets.
 ### Server
 
 - [`Content.Server/_WG/Numob/ActiveMeleeFootworkComponent.cs`](ActiveMeleeFootworkComponent.cs)
+- [`Content.Server/_WG/Numob/Boarding/MobBoardingComponent.cs`](Boarding/MobBoardingComponent.cs)
+- [`Content.Server/_WG/Numob/Boarding/MobBoardingSystem.cs`](Boarding/MobBoardingSystem.cs)
+- [`Content.Server/_WG/Numob/Boarding/MobBoardingSystem.Entry.cs`](Boarding/MobBoardingSystem.Entry.cs)
+- [`Content.Server/_WG/Numob/Boarding/MobBoardingSystem.Fights.cs`](Boarding/MobBoardingSystem.Fights.cs)
+- [`Content.Server/_WG/Numob/Boarding/MobBoardingSystem.Helm.cs`](Boarding/MobBoardingSystem.Helm.cs)
+- [`Content.Server/_WG/Numob/Boarding/MobBoardingSystem.Job.cs`](Boarding/MobBoardingSystem.Job.cs)
+- [`Content.Server/_WG/Numob/Boarding/MobBoardingSystem.Prize.cs`](Boarding/MobBoardingSystem.Prize.cs)
+- [`Content.Server/_WG/Numob/Boarding/MobBoardingSystem.Search.cs`](Boarding/MobBoardingSystem.Search.cs)
+- [`Content.Server/_WG/Numob/Boarding/MobBoardingSystem.Stuck.cs`](Boarding/MobBoardingSystem.Stuck.cs)
+- [`Content.Server/_WG/Numob/Boarding/MobTakesPrizesComponent.cs`](Boarding/MobTakesPrizesComponent.cs)
 - [`Content.Server/_WG/Numob/HTN/IMobStroll.cs`](HTN/IMobStroll.cs)
 - [`Content.Server/_WG/Numob/HTN/MobPlan.cs`](HTN/MobPlan.cs)
 - [`Content.Server/_WG/Numob/HTN/MobRefreshmentCon.cs`](HTN/MobRefreshmentCon.cs)

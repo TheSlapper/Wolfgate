@@ -116,6 +116,10 @@ public sealed partial class WGCrewShipStatusSystem : EntitySystem
         _policies[grid] = (rule, range);
     }
 
+    /// <summary>Whether the crew's rule is to go on until a ship is destroyed.</summary>
+    public bool Destroys(EntityUid grid)
+        => _policies.TryGetValue(grid, out var policy) && policy.Rule == WGCrewDisengage.Destroy;
+
     /// <summary>
     /// Whether the crew of <paramref name="grid"/> should leave <paramref name="target"/> alone under their rule.
     /// <paramref name="range"/> lets a deterring crew also give up on a ship that is far enough away; an Attack task

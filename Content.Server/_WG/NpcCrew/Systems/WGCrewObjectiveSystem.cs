@@ -3,6 +3,7 @@ using System.Numerics;
 using Content.Server._WG.ColdStorage;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.Numob;
+using Content.Server._WG.Numob.Boarding;
 using Content.Server.NPC.HTN;
 using Content.Shared._WG.NpcCrew;
 using Content.Shared.Mobs.Systems;
@@ -19,6 +20,7 @@ namespace Content.Server._WG.NpcCrew.Systems;
 /// <summary>Runs editable objective queues for each ship and crew group, independently of player proximity.</summary>
 public sealed partial class WGCrewObjectiveSystem : EntitySystem
 {
+    [Dependency] private MobBoardingSystem _boarding = default!;
     [Dependency] private WGPilotDutySystem _pilots = default!;
     [Dependency] private WGCrewPlannerSystem _planner = default!;
     [Dependency] private WGCrewNumobSystem _crewNumob = default!;
@@ -74,6 +76,9 @@ public sealed partial class WGCrewObjectiveSystem : EntitySystem
         {
             HoldCrew(grid, group);
             state = new QueueState();
+            // New orders wait until a boarding party is back.
+            if (_boarding.RaidOrder(grid, group) is { } raid && !objectives.Contains(raid))
+                state.Items.Add(raid);
         }
         state.Items.AddRange(objectives);
         _queues[key] = state;
