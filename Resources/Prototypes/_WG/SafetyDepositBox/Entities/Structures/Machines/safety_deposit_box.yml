@@ -48,6 +48,7 @@
       - BodyPart # limbs, augments and cybernetic limbs
       - Organ # organs and cybernetic implants
       - Emag # emags and access breakers
+      - WGAdminGear # what staff bodies wear and carry
       tags:
       - Unstashable
       - SafetyDepositBlacklist
@@ -93,6 +94,7 @@
         - MeleeWeapon
         - Blocking
         - CartridgeAmmo
+        - HitscanAmmo # DEW cartridges; their guns come with one in the chamber
         - BallisticAmmoProvider
       blacklist:
         components:
@@ -184,6 +186,10 @@
       - BorgModuleClowning
     # Refused even where nothing marks them contraband. Each entry covers its variants too.
     refused:
+    - name: safety-deposit-refused-materials
+      prototypes:
+      - SheetPlastitanium
+      - SheetUraniumFissile
     - name: safety-deposit-refused-launchers
       prototypes:
       - BaseWeaponLauncher # rocket and grenade launchers, Anubis included
@@ -332,7 +338,7 @@
 - type: entity
   id: SafetyDepositBoxMedium
   name: safety deposit box (medium)
-  description: A medium secure box for storing valuables. Holds a 6x4 grid, room for one suit, armour vest or backpack.
+  description: A medium secure box for storing valuables. Holds a 6x4 grid, room for one suit or armour vest. Most backpacks are too big for it.
   parent: SafetyDepositBoxBase
   components:
   - type: Sprite
@@ -350,7 +356,7 @@
 - type: entity
   id: SafetyDepositBoxLarge
   name: safety deposit box (large)
-  description: A large secure box for storing valuables. Holds a 9x4 grid, room for two suits, armour vests or backpacks.
+  description: A large secure box for storing valuables. Holds a 9x4 grid, room for two suits or armour vests, or one backpack. Most duffel bags are too big for it.
   parent: SafetyDepositBoxBase
   components:
   - type: Sprite

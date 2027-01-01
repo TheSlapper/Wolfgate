@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Content.Client._WG.Genitals;
+using Content.Client._WG.MadeSprites;
 using Content.Shared._WG.CustomMarkings;
 using Content.Shared._WG.Genitals.Events;
 using Content.Shared.Humanoid;
@@ -19,6 +20,7 @@ public sealed partial class CustomMarkingSystem : EntitySystem
 {
     [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private IResourceCache _resCache = default!;
+    [Dependency] private WGMadeSprites _maker = default!;
     [Dependency] private GenitalsVisualizerSystem _genitalsVisuals = default!;
     [Dependency] private SpriteSystem _sprite = default!;
 
@@ -95,7 +97,7 @@ public sealed partial class CustomMarkingSystem : EntitySystem
         if (!CustomMarkingRules.IsValidHash(hash) || _unavailable.Contains(hash))
             return false;
 
-        // Fetched before a reconnect: the root outlives this system.
+        // Fetched before a reconnect: the art outlives this system.
         if (_resources.Has(hash))
             return Load(hash, out rsi);
 
@@ -243,7 +245,7 @@ public sealed partial class CustomMarkingSystem : EntitySystem
     {
         try
         {
-            rsi = _resCache.GetResource<RSIResource>(CustomMarkingResources.PathFor(hash), false).RSI;
+            rsi = _resources.Load(hash, _maker);
         }
         catch (Exception e)
         {
@@ -479,10 +481,7 @@ public sealed partial class CustomMarkingSystem : EntitySystem
             case CustomMarkingPlacement.Hair:
                 return GetIndexOverHead(sprite);
             case CustomMarkingPlacement.Front:
-                if (_sprite.LayerMapTryGet(sprite, "helmetcover", out index, false))
-                    return index;
-
-                break;
+                return GetIndexOverHats(sprite);
             case CustomMarkingPlacement.UndergarmentTop:
                 if (_sprite.LayerMapTryGet(sprite, HumanoidVisualLayers.UndergarmentTop, out index, false))
                     return index;
@@ -501,6 +500,29 @@ public sealed partial class CustomMarkingSystem : EntitySystem
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Where art on top of clothing goes: just under the helmet cover's layer, or under the pockets on a sprite that
+    /// draws that layer below the hat or the tail, as preview dolls, harpies and IPCs do. Null, for the top, when
+    /// neither is above them or the sprite has no helmet cover layer.
+    /// </summary>
+    private int? GetIndexOverHats(Entity<SpriteComponent?> sprite)
+    {
+        if (!_sprite.LayerMapTryGet(sprite, "helmetcover", out var cover, false))
+            return null;
+
+        var hats = -1;
+        if (_sprite.LayerMapTryGet(sprite, "head", out var head, false))
+            hats = head;
+
+        if (_sprite.LayerMapTryGet(sprite, HumanoidVisualLayers.Tail, out var tail, false))
+            hats = Math.Max(hats, tail);
+
+        if (cover > hats)
+            return cover;
+
+        return _sprite.LayerMapTryGet(sprite, "pocket1", out var pocket, false) && pocket > hats ? pocket : null;
     }
 
     /// <summary>

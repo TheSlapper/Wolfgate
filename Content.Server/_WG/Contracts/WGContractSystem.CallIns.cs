@@ -3,6 +3,7 @@ using Content.Server._WG.Encounters;
 using Content.Server._WG.PlanetWarrants;
 using Content.Server._WG.ShipCommand;
 using Content.Server._WG.TradeGoods.Systems;
+using Content.Server.Shuttles.Components;
 using Content.Shared._NF.Bank.Components;
 using Content.Shared._Mono.Company;
 using Content.Shared._WG.BankLedger;
@@ -28,6 +29,7 @@ public sealed partial class WGContractSystem
     [Dependency] private WGPlanetWarrantSystem _warrants = default!;
     [Dependency] private LazyParts.WGLazyPartsSystem _lazyParts = default!;
     [Dependency] private Content.Server._NF.Shipyard.Systems.ShipyardSystem _shipyard = default!;
+    [Dependency] private Content.Server._Mono.Shipyard.ShipyardDirectionSystem _shipDirections = default!;
 
     /// <summary>How far from the caller a supply pod lands, in tiles.</summary>
     private const int CallInPodMin = 3;
@@ -114,6 +116,9 @@ public sealed partial class WGContractSystem
     /// <summary>Why a character can't ask for a call-in now, or null if they can.</summary>
     private string? CallInLocked(WGContractHolder holder, EntityUid? mob, WGContractCallInPrototype callIn)
     {
+        if (SideRefusal() is { } refusal)
+            return refusal;
+
         var contractor = _proto.Index(callIn.Contractor);
         if (contractor.Companies.Count > 0
             && (mob is not { } body || CompOrNull<CompanyComponent>(body)?.CompanyName.Id is not { } company
@@ -342,11 +347,28 @@ public sealed partial class WGContractSystem
             CollectLentParts(fitting, loan.Fittings);
         }
 
-        _meta.SetEntityName(shuttle.Value, Loc.GetString("wg-contract-loan-name", ("name", Name(shuttle.Value))));
-        Tell(holder, Loc.GetString("wg-contract-callin-loaner-docked", ("ship", Name(shuttle.Value)), ("station", StationName(station)),
+        // The grid still has its file's name, so the loan takes the hull's: the borrower has to tell it from other ships.
+        _meta.SetEntityName(shuttle.Value, Loc.GetString("wg-contract-loan-name", ("name", vessel.Name)));
+        // With no free dock it is left floating nearby.
+        var line = IsDocked(shuttle.Value) ? "wg-contract-callin-loaner-docked" : "wg-contract-callin-loaner-adrift";
+        Tell(holder, Loc.GetString(line, ("ship", Name(shuttle.Value)), ("station", StationName(station)),
             ("minutes", (int) loaner.Minutes)));
+        _shipDirections.SendShipDirectionMessage(mob, shuttle.Value);
         _adminLog.Add(LogType.Action, LogImpact.Medium, $"{ToPrettyString(mob):player} borrowed the loaner {ToPrettyString(shuttle.Value)}");
         return null;
+    }
+
+    /// <summary>Whether any of a grid's docking ports is docked.</summary>
+    private bool IsDocked(EntityUid grid)
+    {
+        var parts = Transform(grid).ChildEnumerator;
+        while (parts.MoveNext(out var part))
+        {
+            if (TryComp<DockingComponent>(part, out var dock) && dock.DockedWith != null)
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>How long past its time a loaner waits for its people to leave before it is taken back regardless.</summary>

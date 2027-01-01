@@ -42,6 +42,9 @@ public sealed partial class MobCommandSystem : EntitySystem
     /// <summary>How long a move, retreat or hold may have no path to its point before it fails.</summary>
     public static readonly TimeSpan UnreachableTime = TimeSpan.FromSeconds(3);
 
+    /// <summary>Longest wait in seconds to plan again after no path was found, so one failed search can't end an order.</summary>
+    private const float UnreachableReplan = 1f;
+
     /// <summary>How long a move, retreat or hold may go without coming closer to its point before it fails.</summary>
     public static readonly TimeSpan StallTime = TimeSpan.FromSeconds(15);
 
@@ -525,8 +528,12 @@ public sealed partial class MobCommandSystem : EntitySystem
     /// <summary>Discard a stale route result if a different order has taken over.</summary>
     internal void CommitFailure(EntityUid mob, MobCommandFailure failed)
     {
-        if (Kind(mob) == failed.Kind && TryGetGoal(mob, out var current, out _) && current.Equals(failed.Destination))
-            SetReachable(mob, false);
+        if (Kind(mob) != failed.Kind || !TryGetGoal(mob, out var current, out _) || !current.Equals(failed.Destination))
+            return;
+
+        SetReachable(mob, false);
+        if (TryComp<HTNComponent>(mob, out var htn))
+            htn.PlanAccumulator = MathF.Min(htn.PlanAccumulator, UnreachableReplan);
     }
 
     /// <summary>

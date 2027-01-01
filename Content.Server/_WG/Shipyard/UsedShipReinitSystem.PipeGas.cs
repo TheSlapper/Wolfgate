@@ -36,9 +36,13 @@ public sealed partial class UsedShipReinitSystem
                 if (node is not PipeNode { NodeGroup: PipeNet net } pipe)
                     continue;
 
-                nets[net] = nets.TryGetValue(net, out var known)
-                    ? known with { Volume = known.Volume + pipe.Volume }
-                    : (child, name, pipe.Volume);
+                if (!nets.TryGetValue(net, out var known))
+                    nets[net] = (child, name, pipe.Volume);
+                // A pipe the copy leaves behind can't carry the network's gas across.
+                else if (HasComp<WGRespawnedPartComponent>(known.Pipe) && !HasComp<WGRespawnedPartComponent>(child))
+                    nets[net] = (child, name, known.Volume + pipe.Volume);
+                else
+                    nets[net] = known with { Volume = known.Volume + pipe.Volume };
             }
         }
 
@@ -51,6 +55,52 @@ public sealed partial class UsedShipReinitSystem
             gas.Multiply(Math.Min(1f, volume / net.Air.Volume));
             EnsureComp<WGSavedPipeGasComponent>(pipe).Gas[node] = gas;
         }
+    }
+
+    /// <summary>Drops the notes of a grid that goes on itself, so the next copy doesn't get the gas twice.</summary>
+    public void ForgetPipeGas(EntityUid grid)
+    {
+        var children = Transform(grid).ChildEnumerator;
+        while (children.MoveNext(out var child))
+        {
+            RemComp<WGSavedPipeGasComponent>(child);
+        }
+    }
+
+    /// <summary>
+    /// Puts the saved gas back into a grid that was loaded over several ticks. Its pipes may have joined up before the
+    /// load was over, and then <see cref="OnPipesRebuilt"/> never hears of it. False while some haven't joined up yet.
+    /// </summary>
+    public bool RestorePipeGas(EntityUid grid)
+    {
+        var done = true;
+        var children = Transform(grid).ChildEnumerator;
+        while (children.MoveNext(out var child))
+        {
+            if (!TryComp<WGSavedPipeGasComponent>(child, out var saved) || !saved.Loaded)
+                continue;
+
+            TryComp<NodeContainerComponent>(child, out var container);
+            foreach (var name in new List<string>(saved.Gas.Keys))
+            {
+                if (container != null && container.Nodes.TryGetValue(name, out var node))
+                {
+                    if (node.NodeGroup is not PipeNet net)
+                        continue;
+
+                    _atmosphere.Merge(net.Air, saved.Gas[name]);
+                }
+
+                saved.Gas.Remove(name);
+            }
+
+            if (saved.Gas.Count == 0)
+                RemComp<WGSavedPipeGasComponent>(child);
+            else
+                done = false;
+        }
+
+        return done;
     }
 
     /// <summary>Puts the saved gas back once the loaded ship's pipes have joined up.</summary>

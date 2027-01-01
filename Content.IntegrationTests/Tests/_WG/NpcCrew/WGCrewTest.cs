@@ -653,9 +653,12 @@ public sealed partial class WGCrewTest : InteractionTest
             });
             // While the spotter fights the hostile in sight nobody else sets out; once he is down the hunt is open.
             await WaitUntil(() => alerts.IsAlerted(deck, "crew"), 300, () => $"The spotter should raise the alert. {Describe(source)}");
+            // The radio report goes out a moment after the alert, and is lost if the spotter dies first.
+            var senses = Server.System<Content.Server._WG.Numob.MobSensesSystem>();
+            await WaitUntil(() => senses.GetKnown(receiver, hostile) != null, 300,
+                () => $"The spotter's report should reach the remote crewman. {Describe(receiver)}");
             await Server.WaitPost(() => Server.System<Content.Shared.Mobs.Systems.MobStateSystem>()
                 .ChangeMobState(source, Content.Shared.Mobs.MobState.Dead));
-            var senses = Server.System<Content.Server._WG.Numob.MobSensesSystem>();
             await WaitUntil(() => alerts.IsAlerted(deck, "crew") && senses.GetKnown(receiver, hostile) != null
                                    && hands.TryGetActiveItem(receiver, out var held)
                                    && SEntMan.HasComponent<GunComponent>(held.Value),

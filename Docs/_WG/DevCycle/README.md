@@ -5,6 +5,12 @@ The path a change takes from a worktree to `main`, and the tools for each step. 
 - `Tools/_WG/DevCycle/preflight.py` runs the quick pull request checks on the work in a checkout, committed or not,
   and lists the workflows the change starts. Commit a merge of `main` before running it: until then it counts
   everything the merge brought in as the branch's own change and takes minutes.
+- The `pre-push` git hook is optional. `python BuildChecker/git_helper.py --pre-push` installs it for every worktree of the
+  clone at once; delete `pre-push` from the clone's `.git/hooks` to remove it. It runs `preflight.py --committed` before
+  every push, which takes about a minute on Windows, and stops the push when a check fails. `git push --no-verify` skips it.
+  With uncommitted changes it checks only markers and line endings. It skips itself, and says so, when Python or PyYAML is
+  missing, when the branch's `preflight.py` is missing or too old, or when what is pushed isn't what is checked out.
+  `test_git_hooks.py` tests the hook and its installer.
 - `Tools/_WG/DevCycle/ci_failures.py` says why a pull request is red and whether `main` fails the same way.
 - `Tools/_WG/DevCycle/worktrees.py` lists the worktrees with their pull requests and removes the finished ones.
 
@@ -35,6 +41,21 @@ The path a change takes from a worktree to `main`, and the tools for each step. 
 
 The YAML linter builds in Release into the same `bin/` the tests use. Never run it beside a test run, and rebuild
 DebugOpt after it.
+
+## Local builds
+
+`test.ps1` prints how long its build took. On a six-core laptop with 32 GB, where a build from nothing takes 7 minutes:
+
+| Changed since the last build | Build | Compiled again |
+|---|---|---|
+| Nothing, or commits that touch no code | 10 s | Nothing |
+| The inside of a method in `Content.Shared` | 2 min | `Content.Shared` |
+| Something `Content.Shared` exposes to other projects | 5 min | Every project that uses it |
+
+A build that isn't packaged leaves the commit out of its assemblies and debug files (`MSBuild/Content.props`), because a
+commit in them makes every new commit compile everything again. `Content.Packaging` sets `FullRelease`, which puts the
+commit back for `wg_build_info`. The solution doesn't build the engine's own test projects; Lupine's CI builds and runs
+them.
 
 ## What a push costs
 
@@ -134,10 +155,19 @@ submodule's own stashes and branches live inside it: remove that one by hand.
 
 - [`Tools/_WG/DevCycle/ci_failures.py`](../../../Tools/_WG/DevCycle/ci_failures.py)
 - [`Tools/_WG/DevCycle/preflight.py`](../../../Tools/_WG/DevCycle/preflight.py)
+- [`Tools/_WG/DevCycle/test_git_hooks.py`](../../../Tools/_WG/DevCycle/test_git_hooks.py)
 - [`Tools/_WG/DevCycle/worktrees.py`](../../../Tools/_WG/DevCycle/worktrees.py)
 
 ## Non-modular edits
 
-None.
+- [`.gitattributes`](../../../.gitattributes): bash can't read a hook with Windows line endings
+- [`.github/workflows/wg-modules.yml`](../../../.github/workflows/wg-modules.yml): tests for the pre-push hook and the script that installs the hooks
+- [`BuildChecker/git_helper.py`](../../../BuildChecker/git_helper.py)
+  - works in a git worktree, keeps hooks that aren't ours, and installs pre-push only on request
+  - --pre-push installs that hook alone and leaves the submodules as they are
+  - the checkout hook also runs in worktrees that leave the engine out on purpose
+- [`BuildChecker/hooks/pre-push`](../../../BuildChecker/hooks/pre-push): runs preflight.py before a push and stops the push when a check fails; git push --no-verify skips it
+- [`MSBuild/Content.props`](../../../MSBuild/Content.props): the commit in each assembly and debug file made every commit rebuild everything; packaged builds keep it
+- [`SpaceStation14.slnx`](../../../SpaceStation14.slnx): engine test projects are marked not to build here; Lupine's CI builds and runs them
 
 <!-- WOLFGATE-GENERATED END -->

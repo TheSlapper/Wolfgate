@@ -214,7 +214,8 @@ wg-contract-hull-locked = You need to be {$rank} or higher with {$contractor} to
 
 wg-contract-newcomer-pay = Your first contract this shift pays {$percent}% more: {$pay} thalers on top.
 wg-contract-retainer = {$contractor} pays you its retainer for the shift: {$pay} thalers.
-wg-contract-buy-back = {$contractor} pays {$percent}% over the usual rate for your goods: {$pay} thalers on top.
+wg-contract-buy-back = {$contractor} pays {$percent}% over the usual rate for your goods: {$pay} thalers on top, into your bank account.
+wg-contract-buy-back-owed = {$contractor} pays {$percent}% over the usual rate for your goods: the {$pay} thalers on top are owed to you. Opening a contracts board tries the payment again.
 wg-contract-price-sale-day = Sale day at {$station}
 wg-contract-chip-sale-day = Sale day
 wg-contract-sale-day-radio = Sale day at {$station}: {$percent}% off every vending machine aboard until the shift ends.
@@ -234,6 +235,7 @@ wg-contract-callin-loaner = Loaner shuttle
 wg-contract-callin-loaner-desc = A Port Authority Guppy, docked at the station you're on and lent for 90 minutes. It flies itself back once the time is up and nobody is aboard.
 wg-contract-callin-loaner-none = There's nowhere here to dock a loaner. Call it in from aboard a station.
 wg-contract-callin-loaner-docked = {$ship} is docked at {$station} and yours for {$minutes} minutes.
+wg-contract-callin-loaner-adrift = {$station} had no free dock, so {$ship} is waiting nearby. It's yours for {$minutes} minutes.
 wg-contract-callin-loaner-due = {$ship} is due back. Get off and it flies home on its own.
 wg-contract-callin-loaner-gone = {$ship} has gone back to the Port Authority.
 wg-contract-callin-loaner-taken = {$ship} is overdue and has gone back to the Port Authority. You were dropped off at the station it was lent from.

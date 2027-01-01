@@ -7,6 +7,7 @@ using Content.Server.Mind;
 using Content.Server.Preferences.Managers;
 using Content.Server.Station.Systems;
 using Content.Server.Traits;
+using Content.Server._WG.AdminTech;
 using Content.Shared._WG.Administration;
 using Content.Shared.Administration;
 using Content.Shared.Database;
@@ -85,12 +86,18 @@ public sealed partial class SpawnOutfitCommand : LocalizedEntityCommands
         }
 
         var profile = GetProfile(body, player);
-        var mob = _stationSpawning.SpawnPlayerMob(targetXform.Coordinates, null, profile, null);
+        var mob = _stationSpawning.SpawnPlayerMob(targetXform.Coordinates, null, profile, null, madeFor: player);
         SetOutfitCommand.SetOutfit(mob, gear.ID, EntityManager);
 
         // Before the traits, as at a job spawn: an adult one asks its player's setting.
         if (control)
+        {
+            // The admin can always leave the body again: Return takes them back to where they were.
+            var returns = EntityManager.System<WGReturnSystem>();
+            var earlier = returns.EarlierBody(player);
             _mind.ControlMob(player.UserId, mob);
+            returns.Grant(mob, earlier);
+        }
 
         _traits.WgApplyProfileTraits(mob, player, profile);
 
