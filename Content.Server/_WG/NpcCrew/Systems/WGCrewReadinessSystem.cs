@@ -34,6 +34,7 @@ public sealed partial class WGCrewReadinessSystem : EntitySystem
     [Dependency] private WGCrewSystem _crew = default!;
     [Dependency] private WGCrewBarkSystem _barks = default!;
     [Dependency] private WGCrewMusterSystem _muster = default!;
+    [Dependency] private WGCrewSecuritySystem _security = default!;
 
     private static readonly ProtoId<ShipAlertCodePrototype> Green = "WGShipCodeGreen";
     private static readonly ProtoId<ShipAlertCodePrototype> Yellow = "WGShipCodeYellow";
@@ -78,7 +79,7 @@ public sealed partial class WGCrewReadinessSystem : EntitySystem
     public bool StandsToArms(EntityUid uid)
     {
         return AtStations(uid) && _crew.GetEngagement(uid) == MobEngagement.OnSight
-            && _crew.HomeGrid(uid) is { } home && _muster.BoarderKnown(uid, home);
+            && (_security.HasThreat(uid) || _crew.HomeGrid(uid) is { } home && _muster.BoarderKnown(uid, home));
     }
 
     private void OnQuarters(ref ShipGeneralQuartersChangedEvent ev)

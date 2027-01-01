@@ -17,6 +17,7 @@ using Content.Shared._WG.ShipAccess;
 using Content.Shared.Access;
 using Content.Shared.Access.Components;
 using Content.Shared.Access.Systems;
+using Content.Shared.Clothing;
 using Content.Shared.Doors.Components;
 using Content.Shared.Doors.Systems;
 using Content.Shared.Hands.EntitySystems;
@@ -27,6 +28,7 @@ using Content.Shared.Mobs.Systems;
 using Content.Shared.Power.EntitySystems;
 using Content.Shared.Prying.Components;
 using Content.Shared.StationRecords;
+using Content.Shared.Storage;
 using Robust.Shared.Configuration;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -222,6 +224,7 @@ public sealed partial class WGCrewTest
             SEntMan.GetComponent<HTNComponent>(crew).Enabled = false;
             Assert.That(Server.System<InventorySystem>().TryGetSlotEntity(crew, "suitstorage", out var pack)
                 && SEntMan.HasComponent<JetpackComponent>(pack.Value), Is.True, "He wears a jetpack.");
+            RemoveCrewMagboots(crew);
         });
 
         // Rocked to and fro he is adrift, so he lights the pack.
@@ -245,6 +248,17 @@ public sealed partial class WGCrewTest
 
         Assert.That(furthest, Is.GreaterThan(6f), "He reached the tables.");
         Assert.That(furthest, Is.LessThan(7.2f), "The tables stopped him.");
+    }
+
+    /// <summary>Without the magboots in its bag, a crewman on a deck with no gravity flies.</summary>
+    private void RemoveCrewMagboots(EntityUid crew)
+    {
+        Assert.That(Server.System<InventorySystem>().TryGetSlotEntity(crew, "back", out var bag), Is.True);
+        foreach (var item in SEntMan.GetComponent<StorageComponent>(bag!.Value).Container.ContainedEntities.ToArray())
+        {
+            if (SEntMan.HasComponent<MagbootsComponent>(item))
+                SEntMan.DeleteEntity(item);
+        }
     }
 
     /// <summary>Keep the wall from being bypassed by flying around the edge of the deck.</summary>

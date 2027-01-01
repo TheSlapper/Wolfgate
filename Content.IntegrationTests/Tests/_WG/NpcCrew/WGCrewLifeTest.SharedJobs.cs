@@ -68,6 +68,7 @@ public sealed partial class WGCrewLifeTest
             var guard = Crewman(em, scene, "WGCrewDeckhand");
             var cleaner = Crewman(em, scene, "WGCrewJanitor", 1);
             em.EnsureComponent<ShipAlertComponent>(scene.Grid).GeneralQuarters = true;
+            AddKnownBoarder(em, scene, guard, cleaner);
 
             HTNPlan Plan(EntityUid mob, string compound)
             {

@@ -59,7 +59,8 @@ public sealed partial class WGCrewTest
             Assert.That(storage.Insert(SEntMan.SpawnAtPosition("FoodCheeseSlice", At(2.5f, 4.5f)), pantry), Is.True);
 
             chef = Server.System<WGCrewSystem>().SpawnCrewman(WGCrewRoles.Chef, At(4.5f, 4.5f), "galley")!.Value;
-            var comp = SEntMan.GetComponent<WGCrewChefComponent>(chef);
+            // The role leaves cooking off, so the test gives it.
+            var comp = SEntMan.EnsureComponent<WGCrewChefComponent>(chef);
             comp.Menu = new() { new WGCrewChefDish { Recipe = "RecipeLoadedBakedPotato", Stock = 1 } };
             // Nothing comes aboard during the test: what he cooks is what the pantry held.
             comp.RestockInterval = TimeSpan.FromHours(1);
@@ -133,7 +134,15 @@ public sealed partial class WGCrewTest
             var chefs = Server.System<WGCrewChefSystem>();
             var post = new EntityCoordinates(deck, new Vector2(2.5f));
             var chef = Server.System<WGCrewSystem>().SpawnCrewman(WGCrewRoles.Chef, post, "pantry")!.Value;
-            var comp = SEntMan.GetComponent<WGCrewChefComponent>(chef);
+            // The role leaves cooking off, so the test gives it.
+            var comp = SEntMan.EnsureComponent<WGCrewChefComponent>(chef);
+            comp.Menu = new()
+            {
+                new WGCrewChefDish { Recipe = "RecipePlainBurger" },
+                new WGCrewChefDish { Recipe = "RecipeHotdog" },
+                new WGCrewChefDish { Recipe = "RecipeButteredToast" },
+                new WGCrewChefDish { Recipe = "RecipeLoadedBakedPotato" },
+            };
             Assert.That(chefs.Restock((chef, comp), deck), Is.False, "No pantry aboard, no provisions.");
 
             var pantry = SEntMan.SpawnAtPosition("WGCrewChefPantry", new EntityCoordinates(deck, new Vector2(0.5f, 0.5f)));

@@ -105,21 +105,26 @@ public sealed class NumobItemsTest
         await using var pair = await PoolManager.GetServerClient();
         var server = pair.Server;
         var map = await pair.CreateTestMap();
-        var mob = await SpawnArmed(pair, map.GridCoords);
+        var entMan = server.EntMan;
+        // The grid's corner is on the very edge of the circle a ship is searched in.
+        var middle = map.GridCoords.Offset(new System.Numerics.Vector2(0.5f, 0.5f));
+        EntityUid hypo = default;
+        await server.WaitPost(() => hypo = entMan.SpawnAttachedTo("Hypospray", middle));
+        // A search sees a new item once the 2 s old item lists are rebuilt.
+        await pair.RunSeconds(2.1f);
+        var mob = await SpawnArmed(pair, middle);
 
         await server.WaitAssertion(() =>
         {
-            var entMan = server.EntMan;
             var items = entMan.System<MobItemUseSystem>();
             var use = entMan.GetComponent<MobItemUseComponent>(mob);
             var whitelist = new EntityWhitelist { Components = new[] { "Hypospray" } };
 
-            var hypo = Hypo(entMan, map.GridCoords, "Toxin");
+            Fill(entMan, hypo, "Toxin");
             Assert.That(items.TryFindItem((mob, use), whitelist, true, out _, false), Is.False,
                 "a hypo of toxin was taken for medicine");
 
-            entMan.DeleteEntity(hypo);
-            Hypo(entMan, map.GridCoords, "Bicaridine");
+            Fill(entMan, hypo, "Bicaridine");
             Assert.That(items.TryFindItem((mob, use), whitelist, true, out _, false), Is.True,
                 "a hypo of bicaridine was passed over");
         });
@@ -141,12 +146,12 @@ public sealed class NumobItemsTest
         return mob;
     }
 
-    private static EntityUid Hypo(IEntityManager entMan, Robust.Shared.Map.EntityCoordinates coordinates, string reagent)
+    /// <summary>Empties the hypo and puts 10 units of the reagent in.</summary>
+    private static void Fill(IEntityManager entMan, EntityUid hypo, string reagent)
     {
-        var hypo = entMan.SpawnAttachedTo("Hypospray", coordinates);
         var solutions = entMan.System<SharedSolutionContainerSystem>();
         Assert.That(solutions.TryGetSolution(hypo, "hypospray", out var solution, out _));
-        Assert.That(solutions.TryAddReagent(solution!.Value, reagent, 10));
-        return hypo;
+        solutions.RemoveAllSolution(solution!.Value);
+        Assert.That(solutions.TryAddReagent(solution.Value, reagent, 10));
     }
 }

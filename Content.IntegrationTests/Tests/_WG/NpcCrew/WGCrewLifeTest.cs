@@ -5,6 +5,7 @@ using Content.Server.NPC.HTN;
 using Content.Server.NPC.Systems;
 using Content.Server._WG.NpcCrew.Components;
 using Content.Server._WG.NpcCrew.Systems;
+using Content.Server._WG.Numob;
 using Content.Shared._WG.AdminVessels;
 using Content.Shared._WG.NpcCrew;
 using Content.Shared._WG.ShipPa;
@@ -56,6 +57,14 @@ public sealed partial class WGCrewLifeTest
         var uid = entMan.System<WGCrewSystem>().SpawnCrewman(role, scene.Origin.Offset(new System.Numerics.Vector2(x, y)), "lifetest")!.Value;
         entMan.System<NPCSystem>().SleepNPC(uid, entMan.GetComponent<HTNComponent>(uid));
         return uid;
+    }
+
+    /// <summary>Puts a stranger aboard whom each of the crewmen knows as a hostile.</summary>
+    private static void AddKnownBoarder(IEntityManager entMan, Scene scene, params EntityUid[] crew)
+    {
+        var boarder = entMan.SpawnAttachedTo("MobHuman", scene.Origin.Offset(new System.Numerics.Vector2(0, 2)));
+        foreach (var uid in crew)
+            entMan.GetComponent<MobSensesComponent>(uid).Known.Add(new MobKnownHostile { Uid = boarder });
     }
 
     [Test]
@@ -156,6 +165,8 @@ public sealed partial class WGCrewLifeTest
             alert.GeneralQuarters = true;
             Assert.That(readiness.Readiness(scene.Grid), Is.EqualTo(WGCrewReadiness.Battle));
             Assert.That(readiness.AtStations(deckhand), Is.True, "A deckhand goes to his station.");
+            Assert.That(readiness.StandsToArms(deckhand), Is.False, "No boarder is known, so weapons stay stowed.");
+            AddKnownBoarder(entMan, scene, deckhand, janitor);
             Assert.That(readiness.StandsToArms(deckhand), Is.True, "An on-sight hand stands to with his weapon.");
             Assert.That(readiness.AtStations(janitor), Is.True, "The janitor drops his mop for his post.");
             Assert.That(readiness.StandsToArms(janitor), Is.False, "He doesn't draw on anyone.");

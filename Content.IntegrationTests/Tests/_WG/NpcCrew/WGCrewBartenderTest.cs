@@ -56,7 +56,14 @@ public sealed class WGCrewBartenderTest
             }
 
             var customer = entMan.SpawnAttachedTo("MobHuman", map.GridCoords.Offset(new System.Numerics.Vector2(1, 1)));
-            scene = new Scene(pair, (bartender, entMan.GetComponent<WGCrewBartenderComponent>(bartender)), customer, booze, soda);
+            // The role leaves bar service off, so the test gives it.
+            var comp = entMan.EnsureComponent<WGCrewBartenderComponent>(bartender);
+            comp.Menu = new()
+            {
+                "WGDrinkBeer", "WGDrinkAle", "WGDrinkWine", "WGDrinkWhiskey", "WGDrinkGinTonic", "WGDrinkWhiskeyCola",
+                "WGDrinkCubaLibre", "WGDrinkTequilaSunrise", "WGDrinkBlackRussian", "WGDrinkCola",
+            };
+            scene = new Scene(pair, (bartender, comp), customer, booze, soda);
         });
         return scene;
     }
